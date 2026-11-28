@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.187 — 2026-11-28
+
+### Nouveautés
+
+- **books** — show the next unread tome per series in new-in-series ([#333](https://github.com/julienfroidefond/stripstream-librarian/pull/333))
+
 ## v3.32.186 — 2026-11-28
 
 ### Nouveautés
