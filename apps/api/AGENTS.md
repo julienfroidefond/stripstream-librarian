@@ -21,7 +21,7 @@ Service HTTP sur le port **7080**. Voir `AGENTS.md` racine pour les conventions 
 | `downloads/` | `prowlarr`, `qbittorrent`, `torrent_client` (port + adaptateur qBittorrent, ADR 0039), `torrent_import`, `torrent_ledger`, `import_pipeline`, `detection`, `missing`, `telegram_monitor`, `rss_poll` |
 | `jobs/` | `index_jobs.rs` (suivi + SSE), `launcher.rs` (lancement des jobs in-process), `poller.rs`, `helpers.rs` |
 | `reading/` | `progress.rs`, `status_match.rs`, `status_pull.rs`, `status_push.rs` |
-| `series/` | `catalog/` (le seul modèle de lecture de `SeriesItem`, ADR 0030), `list`, `create`, `merge`, `update`, `archive`, `favorites`, `ratings`, `recommendations`, `related`, `ongoing`, `helpers` |
+| `series/` | `catalog/` (le seul modèle de lecture de `SeriesItem`, ADR 0030), `list`, `create`, `merge`, `update`, `archive`, `favorites`, `ratings`, `recommendations`, `related`, `ongoing`, `new_books`, `helpers` |
 | `reading_lists/` | Listes de lecture |
 | `users/` | `accounts.rs`, `auth.rs`, `tokens.rs`, `genre_restrictions.rs` |
 | `libraries.rs`, `search.rs`, `settings.rs`, `stats.rs`, `authors.rs`, `genres.rs`, `responses.rs`, `ai_tagging.rs` | Endpoints transverses |
@@ -86,6 +86,19 @@ handler traduit son DTO en `SeriesRequest` typé (`from_list_all`, `from_list_li
 prédicat du comptage des manquants. Ne pas écrire une nouvelle requête qui projette `SeriesItem`
 ailleurs : ajouter une portée ou un constructeur. Une valeur de filtre inconnue doit être un `400`
 listant les valeurs acceptées, jamais un filtre silencieusement ignoré.
+
+### Liste de livres (`BookItem::from_row`)
+Toute surface qui renvoie un `BookItem` (`GET /books`, `GET /books/ongoing`,
+`GET /books/new-in-series`) projette la ligne `books` via `BookItem::from_row`
+(`books/mod.rs`). Ajouter un champ au DTO veut dire l'ajouter ici et dans **chaque** requête qui
+projette ces colonnes ; ne pas recopier le mapping dans un handler.
+
+`GET /books/new-in-series` (`series/new_books.rs`) est la rangée « nouveautés dans les séries
+commencées » : les séries éligibles sont celles où l'utilisateur a au moins un tome `read`, et
+seuls leurs livres `unread` sont renvoyés, triés par `books.created_at DESC`. Les séries mises de
+côté (`series_user_shelves`) et les genres masqués (`user_genre_restrictions`) sont exclus. Sans
+utilisateur, la réponse est vide. Ne pas déplacer cette règle dans `/books` : ce sont deux
+lectures distinctes.
 
 ### Ingestion des releases (`downloads/ingest.rs`, ADR 0031)
 Toute release écrite dans `available_downloads` passe par `store_releases` : liste noire,

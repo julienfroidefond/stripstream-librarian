@@ -153,37 +153,7 @@ pub async fn ongoing_books(
         .fetch_all(&state.pool)
         .await?;
 
-    let items: Vec<BookItem> = rows
-        .iter()
-        .map(|row| {
-            let thumbnail_path: Option<String> = row.get("thumbnail_path");
-            BookItem {
-                id: row.get("id"),
-                library_id: row.get("library_id"),
-                kind: row.get("kind"),
-                format: row.get("format"),
-                title: row.get("title"),
-                author: row.get("author"),
-                authors: row.get::<Vec<String>, _>("authors"),
-                series: row.get("series"),
-                series_id: row.get("series_id"),
-                volume: row.get("volume"),
-                volume_type: row.get("volume_type"),
-                language: row.get("language"),
-                page_count: row.get("page_count"),
-                thumbnail_url: thumbnail_path
-                    .map(|_| format!("/books/{}/thumbnail", row.get::<Uuid, _>("id"))),
-                updated_at: row.get("updated_at"),
-                reading_status: row.get("reading_status"),
-                reading_current_page: row.get("reading_current_page"),
-                reading_last_read_at: row.get("reading_last_read_at"),
-                file_size: row.get("size_bytes"),
-                summary: row.get("summary"),
-                isbn: row.get("isbn"),
-                publish_date: row.get("publish_date"),
-            }
-        })
-        .collect();
+    let items: Vec<BookItem> = rows.iter().map(BookItem::from_row).collect();
 
     Ok(Json(items))
 }
