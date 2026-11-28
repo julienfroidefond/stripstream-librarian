@@ -71,11 +71,11 @@ L'état est stocké dans la table `series_user_shelves` (`user_id`, `series_id`,
 
 ## Nouveautés dans les séries commencées
 
-L'accueil du lecteur affiche une rangée **Nouveautés dans vos séries** : les livres non lus
-ajoutés aux séries où vous avez terminé au moins un tome, du plus récent ajout au plus ancien
-(ordre de création du livre). Les tomes en cours restent dans « Reprendre la lecture », et un tome
-déjà lu n'est jamais proposé. Les séries mises de côté et les genres masqués pour le lecteur sont
-exclus.
+L'accueil du lecteur affiche une rangée **Nouveautés dans vos séries** : pour chaque série où vous
+avez terminé au moins un tome, un seul livre est proposé, le **prochain tome à lire** (le plus
+petit tome non lu). Les séries sont triées par ordre de création de ce tome, du plus récent au plus
+ancien. Les tomes en cours restent dans « Reprendre la lecture », et un tome déjà lu n'est jamais
+proposé. Les séries mises de côté et les genres masqués pour le lecteur sont exclus.
 
 Cette rangée est additive : elle ne modifie ni le carrousel de reprise de lecture ni l'ordre des
 séries en cours.
@@ -83,8 +83,9 @@ séries en cours.
 :::note[Détails techniques]
 `GET /books/new-in-series` (scope `read`) porte cette lecture. Sa limite est de 20 par défaut,
 50 au maximum. Sans utilisateur authentifié, la réponse est une liste vide. La série est éligible
-dès qu'un de ses livres a le statut `read` pour l'utilisateur courant ; seuls les livres au statut
-`unread` sont renvoyés.
+dès qu'un de ses livres a le statut `read` pour l'utilisateur courant ; un seul livre `unread` par
+série est renvoyé (le plus petit tome, en ignorant les numéros spéciaux tant qu'un tome régulier
+reste à lire).
 :::
 
 ## Vue admin de progression

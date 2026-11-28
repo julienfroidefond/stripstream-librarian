@@ -95,10 +95,11 @@ projette ces colonnes ; ne pas recopier le mapping dans un handler.
 
 `GET /books/new-in-series` (`series/new_books.rs`) est la rangée « nouveautés dans les séries
 commencées » : les séries éligibles sont celles où l'utilisateur a au moins un tome `read`, et
-seuls leurs livres `unread` sont renvoyés, triés par `books.created_at DESC`. Les séries mises de
-côté (`series_user_shelves`) et les genres masqués (`user_genre_restrictions`) sont exclus. Sans
-utilisateur, la réponse est vide. Ne pas déplacer cette règle dans `/books` : ce sont deux
-lectures distinctes.
+seul leur prochain tome `unread` est renvoyé (le plus petit volume, numéros spéciaux ignorés tant
+qu'un tome régulier reste à lire), les séries étant triées par `books.created_at DESC` de ce tome.
+Les séries mises de côté (`series_user_shelves`) et les genres masqués (`user_genre_restrictions`)
+sont exclus. Sans utilisateur, la réponse est vide. Ne pas déplacer cette règle dans `/books` : ce
+sont deux lectures distinctes.
 
 ### Ingestion des releases (`downloads/ingest.rs`, ADR 0031)
 Toute release écrite dans `available_downloads` passe par `store_releases` : liste noire,
