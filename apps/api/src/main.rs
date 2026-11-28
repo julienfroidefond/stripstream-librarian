@@ -651,6 +651,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/libraries", get(libraries::list_libraries))
         .route("/books", get(books::list_books))
         .route("/books/ongoing", get(series::ongoing_books))
+        .route(
+            "/books/new-in-series",
+            get(series::new_books_in_read_series),
+        )
         .route("/books/{id}", get(books::get_book))
         .route("/books/{id}/thumbnail", get(books::get_thumbnail))
         .route("/books/{id}/pages/{n}", get(books::get_page))

@@ -69,6 +69,24 @@ Dans le backoffice, l'action est également disponible dans le menu **Plus d'act
 L'état est stocké dans la table `series_user_shelves` (`user_id`, `series_id`, `created_at`). Les endpoints `GET`, `PUT` et `DELETE /series/{series_id}/shelf` permettent de lire, mettre de côté et reprendre une série. Les réponses des endpoints `/series` (liste, favoris, détails) exposent un champ `shelved_at` : `null` si la série n'est pas mise de côté pour l'utilisateur courant, sinon la date de mise de côté. Les listes `/series` et `/libraries/{library_id}/series` acceptent aussi un paramètre `shelved` (`true` pour ne garder que les séries de côté, `false` pour les autres).
 :::
 
+## Nouveautés dans les séries commencées
+
+L'accueil du lecteur affiche une rangée **Nouveautés dans vos séries** : les livres non lus
+ajoutés aux séries où vous avez terminé au moins un tome, du plus récent ajout au plus ancien
+(ordre de création du livre). Les tomes en cours restent dans « Reprendre la lecture », et un tome
+déjà lu n'est jamais proposé. Les séries mises de côté et les genres masqués pour le lecteur sont
+exclus.
+
+Cette rangée est additive : elle ne modifie ni le carrousel de reprise de lecture ni l'ordre des
+séries en cours.
+
+:::note[Détails techniques]
+`GET /books/new-in-series` (scope `read`) porte cette lecture. Sa limite est de 20 par défaut,
+50 au maximum. Sans utilisateur authentifié, la réponse est une liste vide. La série est éligible
+dès qu'un de ses livres a le statut `read` pour l'utilisateur courant ; seuls les livres au statut
+`unread` sont renvoyés.
+:::
+
 ## Vue admin de progression
 
 La page **Progression** (menu principal) affiche une vue transversale par utilisateur :

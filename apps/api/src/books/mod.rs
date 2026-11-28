@@ -94,6 +94,43 @@ pub struct BookItem {
     pub publish_date: Option<String>,
 }
 
+impl BookItem {
+    /// Project a `books` row selected with the canonical list columns.
+    ///
+    /// Every read surface that returns `BookItem` (`GET /books`,
+    /// `GET /books/ongoing`, `GET /books/new-in-series`) selects the same
+    /// fields and maps them here, so the wire shape cannot drift between
+    /// endpoints.
+    pub(crate) fn from_row(row: &sqlx::postgres::PgRow) -> Self {
+        let thumbnail_path: Option<String> = row.get("thumbnail_path");
+        BookItem {
+            id: row.get("id"),
+            library_id: row.get("library_id"),
+            kind: row.get("kind"),
+            format: row.get("format"),
+            title: row.get("title"),
+            author: row.get("author"),
+            authors: row.get::<Vec<String>, _>("authors"),
+            series: row.get("series"),
+            series_id: row.get("series_id"),
+            volume: row.get("volume"),
+            volume_type: row.get("volume_type"),
+            language: row.get("language"),
+            page_count: row.get("page_count"),
+            thumbnail_url: thumbnail_path
+                .map(|_| format!("/books/{}/thumbnail", row.get::<Uuid, _>("id"))),
+            updated_at: row.get("updated_at"),
+            reading_status: row.get("reading_status"),
+            reading_current_page: row.get("reading_current_page"),
+            reading_last_read_at: row.get("reading_last_read_at"),
+            file_size: row.get("size_bytes"),
+            summary: row.get("summary"),
+            isbn: row.get("isbn"),
+            publish_date: row.get("publish_date"),
+        }
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct BooksPage {
     pub items: Vec<BookItem>,
@@ -349,37 +386,7 @@ pub async fn list_books(
         None => count_builder.fetch_one(&state.pool).await?.get(0),
     };
 
-    let items: Vec<BookItem> = rows
-        .iter()
-        .map(|row| {
-            let thumbnail_path: Option<String> = row.get("thumbnail_path");
-            BookItem {
-                id: row.get("id"),
-                library_id: row.get("library_id"),
-                kind: row.get("kind"),
-                format: row.get("format"),
-                title: row.get("title"),
-                author: row.get("author"),
-                authors: row.get::<Vec<String>, _>("authors"),
-                series: row.get("series"),
-                series_id: row.get("series_id"),
-                volume: row.get("volume"),
-                volume_type: row.get("volume_type"),
-                language: row.get("language"),
-                page_count: row.get("page_count"),
-                thumbnail_url: thumbnail_path
-                    .map(|_p| format!("/books/{}/thumbnail", row.get::<Uuid, _>("id"))),
-                updated_at: row.get("updated_at"),
-                reading_status: row.get("reading_status"),
-                reading_current_page: row.get("reading_current_page"),
-                reading_last_read_at: row.get("reading_last_read_at"),
-                file_size: row.get("size_bytes"),
-                summary: row.get("summary"),
-                isbn: row.get("isbn"),
-                publish_date: row.get("publish_date"),
-            }
-        })
-        .collect();
+    let items: Vec<BookItem> = rows.iter().map(BookItem::from_row).collect();
 
     Ok(Json(BooksPage {
         items,
