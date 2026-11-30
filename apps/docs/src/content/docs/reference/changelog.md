@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.191 — 2026-11-30
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump @testing-library/jest-dom in /apps/backoffice ([#329](https://github.com/julienfroidefond/stripstream-librarian/pull/329))
+
+</details>
+
 ## v3.32.190 — 2026-11-30
 
 <details>
