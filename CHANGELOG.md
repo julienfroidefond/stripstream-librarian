@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.190 — 2026-11-30
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump sha2 from 0.11.1 to 0.11.2 ([#335](https://github.com/julienfroidefond/stripstream-librarian/pull/335))
+
+</details>
+
 ## v3.32.189 — 2026-11-30
 
 <details>
