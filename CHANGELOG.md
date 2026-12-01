@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.192 — 2026-12-01
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump the backoffice-non-major group ([#338](https://github.com/julienfroidefond/stripstream-librarian/pull/338))
+
+</details>
+
 ## v3.32.191 — 2026-11-30
 
 <details>
