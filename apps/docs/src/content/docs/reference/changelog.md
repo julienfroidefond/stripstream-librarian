@@ -8,6 +8,16 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.193 — 2026-12-01
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **deps** — bump cross-spawn from 7.0.6 to 7.1.2 in /apps/backoffice ([#339](https://github.com/julienfroidefond/stripstream-librarian/pull/339))
+- **deps** — bump zip from 9.8.2 to 9.9.0 in the rust-non-major group ([#337](https://github.com/julienfroidefond/stripstream-librarian/pull/337))
+
+</details>
+
 ## v3.32.192 — 2026-12-01
 
 <details>
