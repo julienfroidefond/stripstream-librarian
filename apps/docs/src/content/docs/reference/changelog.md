@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.194 — 2026-12-02
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump sharp from 0.35.5 to 0.35.6 in /apps/docs ([#340](https://github.com/julienfroidefond/stripstream-librarian/pull/340))
+
+</details>
+
 ## v3.32.193 — 2026-12-01
 
 <details>
