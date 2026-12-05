@@ -259,6 +259,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
         Some(Gap::Publishers) => "AND COALESCE(cardinality(s.publishers), 0) = 0".to_string(),
         Some(Gap::Year) => "AND s.start_year IS NULL".to_string(),
         Some(Gap::Cover) => "AND (s.cover_url IS NULL OR s.cover_url = '')".to_string(),
+        Some(Gap::MinAge) => "AND s.min_age IS NULL".to_string(),
         // No approved provider link carries a usable rating for this series.
         // Must mirror the `COMMUNITY_SCORE_LATERAL` predicate exactly.
         Some(Gap::CommunityScore) => "AND cs.community_score IS NULL".to_string(),

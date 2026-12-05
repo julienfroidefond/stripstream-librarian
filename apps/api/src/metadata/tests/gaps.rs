@@ -42,6 +42,7 @@ struct SeriesSeed<'a> {
     description: Option<&'a str>,
     start_year: Option<i32>,
     cover_url: Option<&'a str>,
+    min_age: Option<i32>,
 }
 
 impl Default for SeriesSeed<'_> {
@@ -54,6 +55,7 @@ impl Default for SeriesSeed<'_> {
             description: Some("Description"),
             start_year: Some(2000),
             cover_url: Some("/cover.webp"),
+            min_age: Some(12),
         }
     }
 }
@@ -64,8 +66,8 @@ async fn insert_series(pool: &PgPool, library_id: Uuid, seed: SeriesSeed<'_>) ->
     let publishers: Vec<String> = seed.publishers.iter().map(|p| p.to_string()).collect();
     sqlx::query_scalar(
         "INSERT INTO series \
-             (id, library_id, name, genres, authors, publishers, description, start_year, cover_url) \
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+             (id, library_id, name, genres, authors, publishers, description, start_year, cover_url, min_age) \
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .bind(library_id)
     .bind(seed.name)
@@ -75,6 +77,7 @@ async fn insert_series(pool: &PgPool, library_id: Uuid, seed: SeriesSeed<'_>) ->
     .bind(seed.description)
     .bind(seed.start_year)
     .bind(seed.cover_url)
+    .bind(seed.min_age)
     .fetch_one(pool)
     .await
     .unwrap()
@@ -271,6 +274,7 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
             description: None,
             start_year: None,
             cover_url: None,
+            min_age: None,
         },
     )
     .await;
@@ -325,6 +329,7 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
     assert_eq!(summary.series_no_publishers, 1);
     assert_eq!(summary.series_no_year, 1);
     assert_eq!(summary.series_no_cover, 1);
+    assert_eq!(summary.series_no_min_age, 1);
     assert_eq!(summary.series_no_community_score, 2);
     assert_eq!(summary.books_total, 3);
     assert_eq!(summary.books_no_summary, 2);
@@ -445,6 +450,16 @@ async fn series_gap_filters_isolate_each_dimension(pool: PgPool) {
         },
     )
     .await;
+    let no_min_age = insert_series(
+        &pool,
+        library,
+        SeriesSeed {
+            name: "NoMinAge",
+            min_age: None,
+            ..Default::default()
+        },
+    )
+    .await;
 
     assert_eq!(
         series_ids(&state, library, "no_description").await,
@@ -466,6 +481,10 @@ async fn series_gap_filters_isolate_each_dimension(pool: PgPool) {
     assert_eq!(
         series_ids(&state, library, "no_cover").await,
         vec![no_cover]
+    );
+    assert_eq!(
+        series_ids(&state, library, "no_min_age").await,
+        vec![no_min_age]
     );
     for unknown in ["not-a-gap", "unlinked"] {
         let error = list_all_series(
