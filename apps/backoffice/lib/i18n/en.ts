@@ -237,6 +237,8 @@ const en: Record<TranslationKey, string> = {
 
   // Series page
   "series.title": "Series",
+  "series.minAge": "Recommended minimum age",
+  "series.allAges": "All ages",
   "series.searchPlaceholder": "Search by series name...",
   "series.reading": "Reading",
   "series.missing": "Missing",
@@ -1257,6 +1259,8 @@ const en: Record<TranslationKey, string> = {
   "editSeries.namePlaceholder": "Series name",
   "editSeries.startYear": "Start year",
   "editSeries.startYearPlaceholder": "e.g. 1990",
+  "editSeries.minAge": "Minimum age",
+  "editSeries.minAgePlaceholder": "e.g. 12 (0 = all ages)",
   "editSeries.totalVolumes": "Number of volumes",
   "editSeries.status": "Status",
   "editSeries.authors": "Author(s)",
@@ -1336,6 +1340,7 @@ const en: Record<TranslationKey, string> = {
   "field.authors": "Authors",
   "field.publishers": "Publishers",
   "field.start_year": "Year",
+  "field.min_age": "Minimum age",
   "field.total_volumes": "Volumes",
   "field.status": "Status",
   "field.summary": "Summary",

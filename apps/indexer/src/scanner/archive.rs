@@ -60,10 +60,10 @@ pub async fn archive_empty_series(pool: &sqlx::PgPool, series_ids: &[Uuid]) -> R
     sqlx::query(
         r#"
         INSERT INTO archived_series (id, library_id, name, description, authors, publishers, genres,
-                                     start_year, total_volumes, status, locked_fields, original_name,
+                                     start_year, min_age, total_volumes, status, locked_fields, original_name,
                                      book_author, book_language, cover_url, created_at, updated_at)
         SELECT id, library_id, name, description, authors, publishers, genres,
-               start_year, total_volumes, status, locked_fields, original_name,
+               start_year, min_age, total_volumes, status, locked_fields, original_name,
                book_author, book_language, cover_url, created_at, updated_at
         FROM series
         WHERE id = ANY($1)
@@ -101,10 +101,10 @@ pub async fn archive_orphan_series(pool: &sqlx::PgPool, library_id: Uuid) -> Res
     sqlx::query(
         r#"
         INSERT INTO archived_series (id, library_id, name, description, authors, publishers, genres,
-                                     start_year, total_volumes, status, locked_fields, original_name,
+                                     start_year, min_age, total_volumes, status, locked_fields, original_name,
                                      book_author, book_language, cover_url, created_at, updated_at)
         SELECT id, library_id, name, description, authors, publishers, genres,
-               start_year, total_volumes, status, locked_fields, original_name,
+               start_year, min_age, total_volumes, status, locked_fields, original_name,
                book_author, book_language, cover_url, created_at, updated_at
         FROM series
         WHERE library_id = $1

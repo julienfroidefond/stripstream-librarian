@@ -64,6 +64,7 @@ Sur la page détail d'une série, vous pouvez consulter et modifier :
 - **Auteurs** (scénariste, dessinateur…)
 - **Éditeurs**
 - **Année de début**
+- **Âge minimum conseillé** (en années, 0 = tout public)
 - **Statut** (en cours, terminée, en pause…)
 - **Nombre total de tomes** (utilisé pour calculer les volumes manquants)
 - **Genres**
@@ -71,7 +72,7 @@ Sur la page détail d'une série, vous pouvez consulter et modifier :
 
 ## Verrouillage de champs
 
-Les champs alimentés par les providers peuvent être verrouillés individuellement pour empêcher une synchronisation de métadonnées d'écraser vos modifications manuelles : description, auteurs, éditeurs, année de début, nombre total de tomes et statut. La couverture (`cover_url`) est verrouillable via l'API, mais n'a pas encore de cadenas dans le formulaire. Activez le **verrou** via l'icône cadenas à côté du champ concerné.
+Les champs alimentés par les providers peuvent être verrouillés individuellement pour empêcher une synchronisation de métadonnées d'écraser vos modifications manuelles : description, auteurs, éditeurs, année de début, âge minimum conseillé, nombre total de tomes et statut. La couverture (`cover_url`) est verrouillable via l'API, mais n'a pas encore de cadenas dans le formulaire. Activez le **verrou** via l'icône cadenas à côté du champ concerné.
 
 Les **genres** ne sont pas verrouillables : les genres locaux ne sont jamais écrasés par un rafraîchissement, le provider ne fait que les initialiser quand la série n'en a encore aucun.
 
@@ -115,7 +116,7 @@ avec la liste des valeurs acceptées.
 Les séries qui n'ont plus aucun livre après un scan sont automatiquement supprimées — sauf si elles ont un lien de métadonnées (approuvé ou non) ou des volumes disponibles au téléchargement (c'est-à-dire les séries de votre wishlist).
 
 :::note[Détails techniques]
-**Champs de métadonnées** : `description`, `publishers`, `start_year`, `status` (`ongoing`, `ended`, `completed`, `on_hold`, `hiatus`), `total_volumes`, `authors`, `genres`, `cover_url`.
+**Champs de métadonnées** : `description`, `publishers`, `start_year`, `min_age`, `status` (`ongoing`, `ended`, `completed`, `on_hold`, `hiatus`), `total_volumes`, `authors`, `genres`, `cover_url`.
 
 **Verrouillage** : stocké dans la colonne JSONB `locked_fields` sous forme de booléens stricts (ex: `{"description": true}`). Les valeurs héritées de type chaîne ou nombre sont normalisées par migration, et les clés inconnues sont supprimées : seuls les champs du [catalogue des champs synchronisables](/metadata/sync/#champs-verrouillables) sont conservés.
 

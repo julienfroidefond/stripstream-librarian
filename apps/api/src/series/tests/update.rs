@@ -45,10 +45,45 @@ fn request(locked_fields: Option<serde_json::Value>) -> UpdateSeriesRequest {
         description: Some("A dark fantasy".to_string()),
         publishers: vec![],
         start_year: None,
+        min_age: None,
         total_volumes: None,
         status: None,
         locked_fields,
     }
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_persists_min_age(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_min_age").await;
+    let series_id = create_test_series(&pool, library_id, "Berserk").await;
+
+    let mut body = request(None);
+    body.min_age = Some(16);
+    let _ = update_series_by_id(State(state.clone()), None, Path(series_id), Json(body))
+        .await
+        .unwrap();
+
+    let stored: Option<i32> = sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(series_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, Some(16));
+
+    // An explicit null clears the field (the backoffice sends the whole form).
+    let mut cleared = request(None);
+    cleared.min_age = None;
+    let _ = update_series_by_id(State(state), None, Path(series_id), Json(cleared))
+        .await
+        .unwrap();
+
+    let stored: Option<i32> = sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(series_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, None);
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]

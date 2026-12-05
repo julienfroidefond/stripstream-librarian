@@ -92,6 +92,8 @@ pub struct SeriesItem {
     pub anilist_url: Option<String>,
     pub cover_url: Option<String>,
     pub start_year: Option<i32>,
+    /// Recommended minimum age in years (0 = all ages), if known.
+    pub min_age: Option<i32>,
     pub genres: Vec<String>,
     pub authors: Vec<String>,
     pub description: Option<String>,
@@ -189,6 +191,8 @@ pub struct SeriesMetadata {
     pub description: Option<String>,
     pub publishers: Vec<String>,
     pub start_year: Option<i32>,
+    /// Recommended minimum age in years (0 = all ages), if known.
+    pub min_age: Option<i32>,
     pub total_volumes: Option<i32>,
     /// Series status: "ongoing", "ended", "hiatus", "cancelled", or null
     pub status: Option<String>,

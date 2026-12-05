@@ -59,7 +59,9 @@ Voir [Auto-match & Refresh](/metadata/batch-refresh/) pour le détail.
 
 ### Sur la série
 
-Lors de l'approbation, Stripstream met à jour : description, auteurs, éditeurs, année de début, nombre total de tomes, statut de publication, genres, couverture. Les champs manquants sont complétés par les providers de secours, sauf les **genres**, qui ne proviennent que du provider principal.
+Lors de l'approbation, Stripstream met à jour : description, auteurs, éditeurs, année de début, âge minimum conseillé, nombre total de tomes, statut de publication, genres, couverture. Les champs manquants sont complétés par les providers de secours, sauf les **genres**, qui ne proviennent que du provider principal.
+
+L'**âge minimum conseillé** est une valeur libre en années (0 = tout public). Les providers ne l'exposent que rarement : AniList fournit un simple drapeau « adulte » (converti en 18+), Google Books un `maturityRating` (`MATURE` → 18+), et BDTheque / BDPhile la mention « Public » ou « Âge » de la fiche (parsing des libellés connus). Quand aucun provider ne fournit l'information, la valeur saisie manuellement est conservée.
 
 ### Sur les livres de la série
 
@@ -67,7 +69,7 @@ Pour chaque tome de la série, Stripstream met à jour : résumé, ISBN, date de
 
 ### Champs verrouillables
 
-Sur une **série** : description, auteurs, éditeurs, année de début, nombre total de tomes et statut. La couverture (`cover_url`) est également verrouillable, mais uniquement via l'API (`PATCH /series/{id}`) : le formulaire d'édition n'expose pas encore de cadenas pour ce champ. Les **genres** ne sont pas verrouillables : les genres locaux ne sont jamais écrasés, le provider ne fait que les initialiser quand la série n'en a aucun.
+Sur une **série** : description, auteurs, éditeurs, année de début, âge minimum conseillé, nombre total de tomes et statut. La couverture (`cover_url`) est également verrouillable, mais uniquement via l'API (`PATCH /series/{id}`) : le formulaire d'édition n'expose pas encore de cadenas pour ce champ. Les **genres** ne sont pas verrouillables : les genres locaux ne sont jamais écrasés, le provider ne fait que les initialiser quand la série n'en a aucun.
 
 Sur un **livre** : résumé, ISBN, date de publication, langue, auteurs. Les champs gérés localement (titre, série, numéro de volume) ne sont pas verrouillables, car la synchronisation ne les modifie jamais.
 
@@ -114,6 +116,7 @@ Série :
 | `authors` | Remplace si tableau non-vide |
 | `publishers` | Remplace si tableau non-vide |
 | `start_year` | Remplace si absent en base |
+| `min_age` | Remplace si absent en base |
 | `total_volumes` | Remplace si absent en base |
 | `status` | Remplace si absent en base (via mappings de statut) |
 | `genres` | Remplace si tableau non-vide (provider principal uniquement) |

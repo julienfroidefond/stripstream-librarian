@@ -15,7 +15,7 @@ async fn parses_series_and_volume_metadata() {
         .mount(&server)
         .await;
     Mock::given(method("GET")).and(path_regex(r"/series/22444/les-geants"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(r#"<html><meta name="Description" content="Une aventure."><meta property="og:image" content="https://www.bdtheque.com/repupload/T/T_53064.JPG"><h1>Les Géants</h1><script type="application/ld+json">{"@context":"https://schema.org/","@type":"Book","name":"Les Géants","aggregateRating":{"@type":"AggregateRating","ratingValue":"3","bestRating":"5","worstRating":"1","ratingCount":"2"}}</script><table><tr><td>Scénario</td><td><a href="/recherche/series/auteurs=Lylian">Lylian</a></td></tr><tr><td>Dessin</td><td><a href="/recherche/series/auteurs=Paul%20Drouin">Drouin (Paul)</a></td></tr><tr><td>Editeur / Collection</td><td><a href="/recherche/series/editeur=Glenat">Glénat</a> <a href="/recherche/series/collection=tcho">Tchô ! la collec...</a></td></tr><tr><td>Date de parution</td><td>26 Août <a href="/recherche/series/annee=2020">2020</a></td></tr><tr><td>Statut histoire</td><td><a href="/recherche/series/histoire=cycles-termines">Série en cours - cycle(s) terminé(s)</a> <span>12 tomes parus</span></td></tr></table></html>"#)).mount(&server).await;
+        .respond_with(ResponseTemplate::new(200).set_body_string(r#"<html><meta name="Description" content="Une aventure."><meta property="og:image" content="https://www.bdtheque.com/repupload/T/T_53064.JPG"><h1>Les Géants</h1><script type="application/ld+json">{"@context":"https://schema.org/","@type":"Book","name":"Les Géants","aggregateRating":{"@type":"AggregateRating","ratingValue":"3","bestRating":"5","worstRating":"1","ratingCount":"2"}}</script><table><tr><td>Scénario</td><td><a href="/recherche/series/auteurs=Lylian">Lylian</a></td></tr><tr><td>Dessin</td><td><a href="/recherche/series/auteurs=Paul%20Drouin">Drouin (Paul)</a></td></tr><tr><td>Editeur / Collection</td><td><a href="/recherche/series/editeur=Glenat">Glénat</a> <a href="/recherche/series/collection=tcho">Tchô ! la collec...</a></td></tr><tr><td>Date de parution</td><td>26 Août <a href="/recherche/series/annee=2020">2020</a></td></tr><tr><td>Statut histoire</td><td><a href="/recherche/series/histoire=cycles-termines">Série en cours - cycle(s) terminé(s)</a> <span>12 tomes parus</span></td></tr><tr><td>Public</td><td>Tout public</td></tr></table></html>"#)).mount(&server).await;
     let results = search_series_impl("Les Géants", &server.uri())
         .await
         .unwrap();
@@ -47,6 +47,7 @@ async fn parses_series_and_volume_metadata() {
     assert_eq!(series.title, "Les Géants");
     assert_eq!(series.total_volumes, Some(12));
     assert_eq!(series.start_year, Some(2020));
+    assert_eq!(series.metadata_json["min_age"], 0);
     assert_eq!(series.authors, vec!["Lylian", "Paul Drouin"]);
     assert_eq!(series.publishers, vec!["Glénat"]);
     assert_eq!(

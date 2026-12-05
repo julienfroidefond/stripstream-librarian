@@ -109,6 +109,7 @@ async fn metadata_fields_catalog_matches_the_field_policy() {
             "authors",
             "publishers",
             "start_year",
+            "min_age",
             "total_volumes",
             "status",
             "genres",

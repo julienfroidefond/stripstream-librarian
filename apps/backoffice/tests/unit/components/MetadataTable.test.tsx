@@ -24,6 +24,7 @@ function makeSeries(overrides: Partial<SeriesDto> = {}): SeriesDto {
     anilist_url: null,
     cover_url: null,
     start_year: null,
+    min_age: null,
     genres: [],
     user_rating: null,
     community_score: null,

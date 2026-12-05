@@ -56,6 +56,7 @@ query ($search: String) {
       averageScore
       meanScore
       popularity
+      isAdult
     }
   }
 }
@@ -78,6 +79,7 @@ query ($id: Int) {
     averageScore
     meanScore
     popularity
+    isAdult
   }
 }
 "#;
@@ -226,6 +228,7 @@ async fn search_series_impl_url(
                     "rating": rating,
                     "rating_scale": 100.0_f64,
                     "rating_count": popularity,
+                    "min_age": min_age_from_media(m),
                 }),
             })
         })
@@ -497,8 +500,18 @@ fn parse_media_to_candidate(m: &serde_json::Value, score: Score) -> Option<Serie
             "rating": rating,
             "rating_scale": 100.0_f64,
             "rating_count": popularity,
+            "min_age": min_age_from_media(m),
         }),
     })
+}
+
+/// AniList only flags adult content; treat it as an 18+ recommendation.
+fn min_age_from_media(media: &serde_json::Value) -> Option<i32> {
+    media
+        .get("isAdult")
+        .and_then(|value| value.as_bool())
+        .filter(|is_adult| *is_adult)
+        .map(|_| 18)
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

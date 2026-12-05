@@ -42,6 +42,7 @@ export interface SeriesUpdateRequest {
   description?: string | null;
   publishers?: string[];
   start_year?: number | null;
+  min_age?: number | null;
   total_volumes?: number | null;
   status?: string | null;
   locked_fields?: Record<string, boolean>;

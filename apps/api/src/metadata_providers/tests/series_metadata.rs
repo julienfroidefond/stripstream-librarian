@@ -100,3 +100,17 @@ fn merge_snapshot_over_empty_stored_value_is_the_fresh_value() {
     let fresh = json!({ "status": "RELEASING", "authors": [] });
     assert_eq!(merge_series_snapshot(&Value::Null, &fresh), fresh);
 }
+
+#[test]
+fn min_age_label_parses_digits_and_known_audiences() {
+    assert_eq!(parse_min_age_label("12+"), Some(12));
+    assert_eq!(parse_min_age_label("16 ans"), Some(16));
+    assert_eq!(parse_min_age_label("Tout public"), Some(0));
+    assert_eq!(parse_min_age_label("Ados"), Some(12));
+    assert_eq!(parse_min_age_label("Adulte"), Some(18));
+    assert_eq!(parse_min_age_label("Mature"), Some(18));
+    assert_eq!(parse_min_age_label("inconnu"), None);
+    assert_eq!(parse_min_age_label("  "), None);
+    // Out-of-range numbers are rejected so the DB CHECK never fires.
+    assert_eq!(parse_min_age_label("999+"), None);
+}

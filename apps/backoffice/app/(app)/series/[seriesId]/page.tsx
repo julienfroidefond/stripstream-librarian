@@ -253,7 +253,12 @@ export default async function SeriesDetailPage({
             {metadata?.start_year && (
               <span className="text-muted-foreground">{metadata.start_year}</span>
             )}
-            {((metadata && metadata.publishers.length > 0) || metadata?.start_year) && <span className="w-px h-4 bg-border" />}
+            {metadata?.min_age != null && (
+              <span className="text-muted-foreground" title={t("series.minAge")}>
+                {metadata.min_age === 0 ? t("series.allAges") : `${metadata.min_age}+`}
+              </span>
+            )}
+            {((metadata && metadata.publishers.length > 0) || metadata?.start_year || metadata?.min_age != null) && <span className="w-px h-4 bg-border" />}
             <span className="text-muted-foreground">
               <span className="font-semibold text-foreground">{booksTotal}</span> {t("dashboard.books").toLowerCase()}
             </span>

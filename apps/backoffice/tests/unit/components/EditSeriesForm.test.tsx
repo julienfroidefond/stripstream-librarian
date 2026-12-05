@@ -31,6 +31,7 @@ function makeProps({ seriesName = "Berserk", metadata = {} }: ModelOverrides = {
         publishers: ["Hakusensha"],
         description: "A dark fantasy",
         start_year: 1989,
+        min_age: null,
         total_volumes: 41,
         status: "ongoing",
         book_author: null,
@@ -165,9 +166,9 @@ describe("EditSeriesForm", () => {
       })
     );
 
-    // description, authors, publishers, start_year, total_volumes and status
-    // are the only lockable series fields.
-    expect(screen.getAllByTitle("editBook.clickToLock")).toHaveLength(5);
+    // description, authors, publishers, start_year, min_age, total_volumes and
+    // status are the only lockable series fields.
+    expect(screen.getAllByTitle("editBook.clickToLock")).toHaveLength(6);
     expect(screen.getAllByTitle("editBook.lockedField")).toHaveLength(1);
 
     fireEvent.submit(screen.getByPlaceholderText("editSeries.namePlaceholder").closest("form")!);
