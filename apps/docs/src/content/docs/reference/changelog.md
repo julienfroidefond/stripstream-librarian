@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.196 — 2026-12-05
+
+### Nouveautés
+
+- **metadata** — filter series missing a minimum age ([#347](https://github.com/julienfroidefond/stripstream-librarian/pull/347))
+
 ## v3.32.195 — 2026-12-05
 
 ### Nouveautés
