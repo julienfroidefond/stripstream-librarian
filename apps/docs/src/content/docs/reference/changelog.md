@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.195 — 2026-12-05
+
+### Nouveautés
+
+- **series** — add a recommended minimum age field ([#345](https://github.com/julienfroidefond/stripstream-librarian/pull/345))
+
 ## v3.32.194 — 2026-12-02
 
 <details>
