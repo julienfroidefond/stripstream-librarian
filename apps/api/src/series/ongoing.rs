@@ -185,7 +185,7 @@ pub async fn get_series_metadata(
     ensure_series_visible(&state.pool, user.map(|u| u.0.user_id), series_id).await?;
     // Fetch series row (contains metadata directly)
     let series_row = sqlx::query(
-        "SELECT name, authors, genres, description, publishers, start_year, total_volumes, status, locked_fields, book_author, book_language \
+        "SELECT name, authors, genres, description, publishers, start_year, min_age, total_volumes, status, locked_fields, book_author, book_language \
          FROM series WHERE id = $1 AND library_id = $2"
     )
     .bind(series_id)
@@ -218,6 +218,7 @@ pub async fn get_series_metadata(
             .map(|r| r.get::<Vec<String>, _>("publishers"))
             .unwrap_or_default(),
         start_year: series_row.as_ref().and_then(|r| r.get("start_year")),
+        min_age: series_row.as_ref().and_then(|r| r.get("min_age")),
         total_volumes: series_row.as_ref().and_then(|r| r.get("total_volumes")),
         status: series_row.as_ref().and_then(|r| r.get("status")),
         book_author: series_row

@@ -372,7 +372,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
                 ml.provider as metadata_provider,
                 asl.anilist_id,
                 asl.anilist_url,
-                s.cover_url, s.start_year, s.genres, s.authors, s.description,
+                s.cover_url, s.start_year, s.min_age, s.genres, s.authors, s.description,
                 cs.community_score,
                 sur.rating as user_rating,
                 sus.created_at as shelved_at{order_key}

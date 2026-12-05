@@ -19,6 +19,7 @@ export type SeriesEditDefaults = {
   publishers: string[];
   description: string;
   startYear: string;
+  minAge: string;
   totalVolumes: string;
   status: string;
   lockedFields: Record<string, boolean>;
@@ -35,6 +36,7 @@ export function seriesEditDefaults(model: EditSeriesModel): SeriesEditDefaults {
     publishers: metadata?.publishers ?? [],
     description: metadata?.description ?? "",
     startYear: metadata?.start_year?.toString() ?? "",
+    minAge: metadata?.min_age?.toString() ?? "",
     totalVolumes: metadata?.total_volumes?.toString() ?? "",
     status: metadata?.status ?? "",
     lockedFields: metadata?.locked_fields ?? {},

@@ -73,6 +73,7 @@ async fn restore_series_from_archive(pool: &sqlx::PgPool, library_id: Uuid, name
             authors       = CASE WHEN s.authors = '{}' THEN aseries.authors ELSE s.authors END,
             publishers    = CASE WHEN s.publishers = '{}' THEN aseries.publishers ELSE s.publishers END,
             genres        = CASE WHEN s.genres = '{}' THEN aseries.genres ELSE s.genres END,
+            min_age       = COALESCE(s.min_age, aseries.min_age),
             total_volumes = COALESCE(s.total_volumes, aseries.total_volumes),
             status        = COALESCE(s.status, aseries.status),
             cover_url     = COALESCE(s.cover_url, aseries.cover_url),

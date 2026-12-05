@@ -32,6 +32,7 @@ pub struct ArchivedSeriesItem {
     pub genres: Vec<String>,
     pub cover_url: Option<String>,
     pub start_year: Option<i32>,
+    pub min_age: Option<i32>,
     pub total_volumes: Option<i32>,
     pub status: Option<String>,
     pub book_count: i64,
@@ -86,6 +87,7 @@ pub struct ArchivedSeriesDetail {
     pub total_volumes: Option<i32>,
     pub status: Option<String>,
     pub start_year: Option<i32>,
+    pub min_age: Option<i32>,
     #[schema(value_type = String)]
     pub archived_at: DateTime<Utc>,
     pub books: Vec<ArchivedBookItem>,
@@ -119,6 +121,7 @@ pub async fn list_archived_series(
             COALESCE(aseries.genres, ARRAY[]::text[]) AS genres,
             aseries.cover_url,
             aseries.start_year,
+            aseries.min_age,
             aseries.total_volumes,
             aseries.status,
             aseries.archived_at,
@@ -174,6 +177,7 @@ pub async fn list_archived_series(
                 genres: row.try_get::<Vec<String>, _>("genres").unwrap_or_default(),
                 cover_url: row.get("cover_url"),
                 start_year: row.get("start_year"),
+                min_age: row.get("min_age"),
                 total_volumes: row.get("total_volumes"),
                 status: row.get("status"),
                 book_count: row.get("book_count"),
@@ -209,7 +213,7 @@ pub async fn get_archived_series(
                COALESCE(authors, ARRAY[]::text[]) AS authors,
                COALESCE(publishers, ARRAY[]::text[]) AS publishers,
                COALESCE(genres, ARRAY[]::text[]) AS genres,
-               cover_url, total_volumes, status, start_year, archived_at
+               cover_url, total_volumes, status, start_year, min_age, archived_at
         FROM archived_series WHERE id = $1
         "#,
     )
@@ -295,6 +299,7 @@ pub async fn get_archived_series(
         total_volumes: row.get("total_volumes"),
         status: row.get("status"),
         start_year: row.get("start_year"),
+        min_age: row.get("min_age"),
         archived_at: row.get("archived_at"),
         books,
     }))

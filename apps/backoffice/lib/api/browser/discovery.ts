@@ -66,6 +66,7 @@ export interface DiscoveryAddInput {
   publishers?: string[];
   genres?: string[];
   start_year?: number | null;
+  min_age?: number | null;
   total_volumes?: number | null;
   status?: string | null;
   cover_url?: string | null;

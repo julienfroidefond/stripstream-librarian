@@ -29,6 +29,8 @@ pub struct UpdateSeriesRequest {
     #[serde(default)]
     pub publishers: Vec<String>,
     pub start_year: Option<i32>,
+    /// Recommended minimum age in years (0 = all ages), null to clear.
+    pub min_age: Option<i32>,
     pub total_volumes: Option<i32>,
     /// Series status: "ongoing", "ended", "hiatus", "cancelled", or null
     pub status: Option<String>,
@@ -70,6 +72,12 @@ pub async fn update_series(
     let new_name = body.new_name.trim().to_string();
     if new_name.is_empty() {
         return Err(ApiError::bad_request("series name cannot be empty"));
+    }
+
+    if let Some(min_age) = body.min_age {
+        if !(0..=100).contains(&min_age) {
+            return Err(ApiError::bad_request("min_age must be between 0 and 100"));
+        }
     }
 
     // Verify the series exists
@@ -166,6 +174,7 @@ pub async fn update_series(
             book_language = CASE WHEN $12 THEN $13 ELSE book_language END,
             original_name = COALESCE($14, original_name),
             genres = $15,
+            min_age = $16,
             updated_at = NOW()
         WHERE id = $1
         "#,
@@ -185,6 +194,7 @@ pub async fn update_series(
     .bind(&language_value)
     .bind(&original_name)
     .bind(&genres)
+    .bind(body.min_age)
     .execute(&state.pool)
     .await?;
 
@@ -235,16 +245,17 @@ pub(crate) async fn archive_series_row(
     sqlx::query(
         r#"
         INSERT INTO archived_series (id, library_id, name, description, authors, publishers, genres,
-                                     start_year, total_volumes, status, locked_fields, original_name,
+                                     start_year, min_age, total_volumes, status, locked_fields, original_name,
                                      book_author, book_language, cover_url, created_at, updated_at)
         SELECT id, library_id, name, description, authors, publishers, genres,
-               start_year, total_volumes, status, locked_fields, original_name,
+               start_year, min_age, total_volumes, status, locked_fields, original_name,
                book_author, book_language, cover_url, created_at, updated_at
         FROM series WHERE id = $1
         ON CONFLICT (id) DO UPDATE SET
             name = EXCLUDED.name, description = EXCLUDED.description,
             authors = EXCLUDED.authors, publishers = EXCLUDED.publishers,
             genres = EXCLUDED.genres, start_year = EXCLUDED.start_year,
+            min_age = EXCLUDED.min_age,
             total_volumes = EXCLUDED.total_volumes, status = EXCLUDED.status,
             locked_fields = EXCLUDED.locked_fields, cover_url = EXCLUDED.cover_url,
             updated_at = EXCLUDED.updated_at, archived_at = NOW()

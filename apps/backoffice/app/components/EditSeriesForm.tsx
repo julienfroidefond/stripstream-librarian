@@ -98,6 +98,7 @@ export function EditSeriesForm({ model, children }: EditSeriesFormProps) {
   const [publisherInputEl, setPublisherInputEl] = useState<HTMLInputElement | null>(null);
   const [description, setDescription] = useState(defaults.description);
   const [startYear, setStartYear] = useState(defaults.startYear);
+  const [minAge, setMinAge] = useState(defaults.minAge);
   const [totalVolumes, setTotalVolumes] = useState(defaults.totalVolumes);
   const [status, setStatus] = useState(defaults.status);
 
@@ -190,6 +191,7 @@ export function EditSeriesForm({ model, children }: EditSeriesFormProps) {
     setPublisherInput("");
     setDescription(defaults.description);
     setStartYear(defaults.startYear);
+    setMinAge(defaults.minAge);
     setTotalVolumes(defaults.totalVolumes);
     setStatus(defaults.status);
     setLockedFields(defaults.lockedFields);
@@ -253,6 +255,7 @@ export function EditSeriesForm({ model, children }: EditSeriesFormProps) {
           publishers: finalPublishers,
           description: description.trim() || null,
           start_year: startYear.trim() ? parseInt(startYear.trim(), 10) : null,
+          min_age: minAge.trim() ? parseInt(minAge.trim(), 10) : null,
           total_volumes: totalVolumes.trim() ? parseInt(totalVolumes.trim(), 10) : null,
           status: status || null,
           locked_fields: visibleLockedFields,
@@ -302,6 +305,22 @@ export function EditSeriesForm({ model, children }: EditSeriesFormProps) {
                   onChange={(e) => setStartYear(e.target.value)}
                   disabled={isPending}
                   placeholder={t("editSeries.startYearPlaceholder")}
+                />
+              </FormField>
+
+              <FormField>
+                <div className="flex items-center gap-1">
+                  <FormLabel>{t("editSeries.minAge")}</FormLabel>
+                  <LockButton locked={!!visibleLockedFields.min_age} onToggle={() => toggleLock("min_age")} disabled={isPending} />
+                </div>
+                <FormInput
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={minAge}
+                  onChange={(e) => setMinAge(e.target.value)}
+                  disabled={isPending}
+                  placeholder={t("editSeries.minAgePlaceholder")}
                 />
               </FormField>
 

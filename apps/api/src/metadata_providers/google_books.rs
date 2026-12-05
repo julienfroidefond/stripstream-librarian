@@ -143,6 +143,12 @@ async fn search_series_impl(
 
         let avg_rating = volume_info.get("averageRating").and_then(|r| r.as_f64());
         let ratings_count = volume_info.get("ratingsCount").and_then(|c| c.as_i64());
+        // Google Books only knows MATURE / NOT_MATURE: treat MATURE as 18+.
+        let min_age = volume_info
+            .get("maturityRating")
+            .and_then(|r| r.as_str())
+            .filter(|rating| *rating == "MATURE")
+            .map(|_| 18);
 
         let entry =
             series_map
@@ -160,9 +166,14 @@ async fn search_series_impl(
                     metadata_json: serde_json::json!({}),
                     rating: None,
                     rating_count: None,
+                    min_age: None,
                 });
 
         entry.volume_count += 1;
+
+        if entry.min_age.is_none() {
+            entry.min_age = min_age;
+        }
 
         // Keep the rating from the volume with the highest ratings_count
         if ratings_count.unwrap_or(0) > entry.rating_count.unwrap_or(0) {
@@ -221,6 +232,9 @@ async fn search_series_impl(
                 metadata_json["rating_count"] = serde_json::json!(c);
             }
             metadata_json["local_volume_count"] = serde_json::json!(b.volume_count);
+            if let Some(min_age) = b.min_age {
+                metadata_json["min_age"] = serde_json::json!(min_age);
+            }
             SeriesCandidate {
                 external_id: b.external_id,
                 title: b.title,
@@ -320,6 +334,9 @@ async fn get_series_impl(
     }
     if let Some(count) = info.get("ratingsCount").and_then(|value| value.as_i64()) {
         metadata_json["rating_count"] = serde_json::json!(count);
+    }
+    if info.get("maturityRating").and_then(|value| value.as_str()) == Some("MATURE") {
+        metadata_json["min_age"] = serde_json::json!(18);
     }
     Ok(SeriesCandidate {
         external_id: external_id.to_string(),
@@ -554,6 +571,7 @@ struct SeriesCandidateBuilder {
     metadata_json: serde_json::Value,
     rating: Option<f64>,
     rating_count: Option<i64>,
+    min_age: Option<i32>,
 }
 
 #[cfg(test)]

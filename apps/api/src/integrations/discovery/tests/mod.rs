@@ -33,6 +33,7 @@ fn make_request(
         publishers: None,
         genres: Some(vec!["Action".to_string()]),
         start_year: Some(2020),
+        min_age: None,
         total_volumes: Some(10),
         status: Some("ongoing".to_string()),
         cover_url: Some("https://example.com/cover.jpg".to_string()),
@@ -129,6 +130,40 @@ async fn test_add_to_library_anilist_creates_metadata_link(pool: sqlx::PgPool) {
         resp.metadata_link_id, resp.series_id,
         "metadata_link_id should be the created link, not the series id"
     );
+}
+
+// 3b. The provider-supplied minimum age travels through the discovery payload
+// and is persisted on the new series by the metadata sync.
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn test_add_to_library_persists_min_age(pool: sqlx::PgPool) {
+    let library_id = create_test_library(&pool).await;
+    let state = test_state(pool.clone());
+    let mut req = make_request(library_id, "anilist", "ani-age", "Age Rated Series");
+    req.min_age = Some(16);
+
+    let resp = add_to_library(State(state), Json(req)).await.unwrap().0;
+
+    let min_age: Option<i32> = sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(resp.series_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(min_age, Some(16));
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn test_add_to_library_rejects_out_of_range_min_age(pool: sqlx::PgPool) {
+    let library_id = create_test_library(&pool).await;
+    let state = test_state(pool.clone());
+    let mut req = make_request(library_id, "anilist", "ani-bad-age", "Bad Age Series");
+    req.min_age = Some(101);
+
+    let err = match add_to_library(State(state), Json(req)).await {
+        Ok(_) => panic!("expected a 400 for an out-of-range min_age"),
+        Err(err) => err,
+    };
+
+    assert_eq!(err.status, axum::http::StatusCode::BAD_REQUEST);
 }
 
 // 4. Discovery sources are normalized to the metadata provider backing them.

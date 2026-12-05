@@ -25,6 +25,7 @@ async fn search_series_parses_candidates() {
                     "publisher": "Dark Horse Comics",
                     "publishedDate": "2010-03-15",
                     "description": "A noir detective story starring a cat.",
+                    "maturityRating": "MATURE",
                     "imageLinks": {
                         "thumbnail": "http://books.google.com/thumb1.jpg"
                     }
@@ -65,6 +66,7 @@ async fn search_series_parses_candidates() {
     assert_eq!(best.start_year, Some(2010));
     assert_eq!(best.total_volumes, None);
     assert_eq!(best.metadata_json["local_volume_count"], 2);
+    assert_eq!(best.metadata_json["min_age"], 18);
     assert!(best.cover_url.is_some());
     // HTTP should be upgraded to HTTPS
     assert!(best.cover_url.as_ref().unwrap().starts_with("https://"));

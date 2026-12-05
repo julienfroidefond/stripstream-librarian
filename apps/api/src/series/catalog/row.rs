@@ -27,6 +27,7 @@ pub(super) fn series_item(row: &PgRow) -> Option<SeriesItem> {
         anilist_url: row.get("anilist_url"),
         cover_url: row.get("cover_url"),
         start_year: row.get("start_year"),
+        min_age: row.get("min_age"),
         genres: row.get::<Vec<String>, _>("genres"),
         authors: row.get::<Vec<String>, _>("authors"),
         description: row.get("description"),

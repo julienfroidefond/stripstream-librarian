@@ -84,6 +84,14 @@ const SERIES_FIELDS: &[FieldDescriptor] = &[
         report: true,
     },
     FieldDescriptor {
+        key: "min_age",
+        column: "min_age",
+        kind: FieldKind::Int,
+        lock: Some("min_age"),
+        clear: Some(ClearKind::Null),
+        report: true,
+    },
+    FieldDescriptor {
         key: "total_volumes",
         column: "total_volumes",
         kind: FieldKind::Int,
@@ -243,6 +251,7 @@ struct SeriesFields {
     authors: Vec<String>,
     publishers: Vec<String>,
     start_year: Option<i32>,
+    min_age: Option<i32>,
     total_volumes: Option<i32>,
     status: Option<String>,
     genres: Vec<String>,
@@ -258,6 +267,7 @@ impl SeriesFields {
             "authors" => FieldValue::Texts(self.authors.clone()),
             "publishers" => FieldValue::Texts(self.publishers.clone()),
             "start_year" => FieldValue::Int(self.start_year),
+            "min_age" => FieldValue::Int(self.min_age),
             "total_volumes" => FieldValue::Int(self.total_volumes),
             "status" => FieldValue::Text(self.status.clone()),
             "genres" => FieldValue::Texts(self.genres.clone()),
@@ -318,6 +328,12 @@ fn merge_series_fields(links: &[LinkMetadata]) -> SeriesFields {
             .and_then(Value::as_i64)
             .map(|value| value as i32)
     });
+    let min_age = ordered.iter().find_map(|link| {
+        link.metadata_json
+            .get("min_age")
+            .and_then(Value::as_i64)
+            .map(|value| value as i32)
+    });
     let total_volumes = ordered.iter().find_map(|link| link.total_volumes_external);
     let status = ordered
         .iter()
@@ -335,6 +351,7 @@ fn merge_series_fields(links: &[LinkMetadata]) -> SeriesFields {
         authors,
         publishers,
         start_year,
+        min_age,
         total_volumes,
         status,
         genres,
@@ -793,6 +810,7 @@ mod tests {
                 "description": "from secondary",
                 "publishers": ["P"],
                 "start_year": 2001,
+                "min_age": 12,
                 "cover_url": "http://cover",
             }),
         );
@@ -802,6 +820,7 @@ mod tests {
         assert_eq!(merged.authors, vec!["A".to_string()]);
         assert_eq!(merged.publishers, vec!["P".to_string()]);
         assert_eq!(merged.start_year, Some(1999));
+        assert_eq!(merged.min_age, Some(12));
         assert_eq!(merged.cover_url.as_deref(), Some("http://cover"));
     }
 
@@ -832,6 +851,7 @@ mod tests {
             authors: vec!["a".to_string()],
             publishers: vec!["p".to_string()],
             start_year: Some(2000),
+            min_age: Some(12),
             total_volumes: Some(3),
             status: Some("ongoing".to_string()),
             genres: vec!["g".to_string()],
@@ -843,6 +863,7 @@ mod tests {
             ("authors", FieldValue::Texts(vec!["a".to_string()])),
             ("publishers", FieldValue::Texts(vec!["p".to_string()])),
             ("start_year", FieldValue::Int(Some(2000))),
+            ("min_age", FieldValue::Int(Some(12))),
             ("total_volumes", FieldValue::Int(Some(3))),
             ("status", FieldValue::Text(Some("ongoing".to_string()))),
             ("genres", FieldValue::Texts(vec!["g".to_string()])),
@@ -948,6 +969,7 @@ mod tests {
                 ("authors", true, true),
                 ("publishers", true, true),
                 ("start_year", true, true),
+                ("min_age", true, true),
                 ("total_volumes", true, true),
                 ("status", true, true),
                 ("genres", false, false),

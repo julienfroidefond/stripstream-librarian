@@ -198,7 +198,7 @@ pub async fn browse(pool: &PgPool, query: &GenreBrowseQuery) -> Result<GenreBrow
 
 /// SQL predicate shared by the page and its total; `$1..$5` are bound by `load_page`.
 const MATCHED_SERIES: &str = r#"
-    SELECT s.id, s.name, s.library_id, s.status, s.cover_url, s.start_year,
+    SELECT s.id, s.name, s.library_id, s.status, s.cover_url, s.start_year, s.min_age,
            s.genres, s.authors, s.description
     FROM series s
     WHERE ($1::uuid[] IS NULL OR s.library_id = ANY($1))
@@ -223,7 +223,7 @@ async fn load_page(
         )
         SELECT
             p.id AS series_id, p.name, p.library_id, p.status AS series_status,
-            p.cover_url, p.start_year, p.genres, p.authors, p.description,
+            p.cover_url, p.start_year, p.min_age, p.genres, p.authors, p.description,
             bc.book_count, fb.id AS first_book_id, fb.updated_at AS first_book_updated_at,
             t.total_count
         FROM total t
@@ -279,6 +279,7 @@ async fn load_page(
                 first_book_id: row.get("first_book_id"),
                 first_book_updated_at: row.get("first_book_updated_at"),
                 start_year: row.get("start_year"),
+                min_age: row.get("min_age"),
                 genres: row.get("genres"),
                 authors: row.get("authors"),
                 description: row.get("description"),

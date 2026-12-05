@@ -56,6 +56,11 @@ function ConfidenceBadge({ confidence }: { confidence: number }) {
   );
 }
 
+function candidateMinAge(candidate: SeriesCandidateDto): number | null {
+  const value = candidate.metadata_json?.min_age;
+  return typeof value === "number" ? value : null;
+}
+
 function suggestionToCandidate(s: DiscoverySuggestion): SeriesCandidateDto {
   return {
     provider: s.provider,
@@ -285,6 +290,7 @@ export function SeriesAddModal({ mode, libraries, onAdded, children, ...rest }: 
               publishers: candidate.publishers ?? [],
               genres: suggestion?.genres ?? item?.categories ?? [],
               start_year: candidate.start_year ?? null,
+              min_age: candidateMinAge(candidate),
               total_volumes: candidate.total_volumes ?? null,
               status: suggestion?.status ?? null,
               cover_url: candidate.cover_url ?? null,
@@ -301,6 +307,7 @@ export function SeriesAddModal({ mode, libraries, onAdded, children, ...rest }: 
                 publishers: [],
                 genres: item.categories,
                 start_year: null,
+                min_age: null,
                 total_volumes: item.volumes_found.length > 0 ? Math.max(...item.volumes_found) : null,
                 status: null,
                 cover_url: null,
@@ -317,6 +324,7 @@ export function SeriesAddModal({ mode, libraries, onAdded, children, ...rest }: 
                   publishers: [],
                   genres: suggestion.genres,
                   start_year: suggestion.start_year ?? null,
+                  min_age: null,
                   total_volumes: suggestion.total_volumes ?? null,
                   status: suggestion.status ?? null,
                   cover_url: suggestion.cover_url ?? null,

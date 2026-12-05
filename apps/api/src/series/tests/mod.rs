@@ -34,6 +34,7 @@ fn series_item_has_series_id() {
         anilist_url: None,
         cover_url: None,
         start_year: Some(1984),
+        min_age: Some(12),
         genres: vec![],
         authors: vec![],
         description: None,
@@ -46,6 +47,7 @@ fn series_item_has_series_id() {
     assert_eq!(json["name"], "Dragon Ball");
     assert_eq!(json["book_count"], 42);
     assert_eq!(json["start_year"], 1984);
+    assert_eq!(json["min_age"], 12);
 }
 
 #[test]
@@ -59,6 +61,7 @@ fn series_metadata_serializes() {
         book_author: None,
         book_language: None,
         start_year: Some(1999),
+        min_age: Some(12),
         total_volumes: Some(72),
         status: Some("ended".to_string()),
         locked_fields: serde_json::json!({}),
@@ -95,6 +98,7 @@ fn series_item_includes_library_id() {
         anilist_url: Some("https://anilist.co/manga/12345".to_string()),
         cover_url: None,
         start_year: Some(1997),
+        min_age: Some(12),
         genres: vec![],
         authors: vec![],
         description: None,

@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api/errors";
 import { useTranslation } from "@/lib/i18n/context";
 
 const FIELD_KEYS: string[] = [
-  "description", "authors", "publishers", "start_year",
+  "description", "authors", "publishers", "start_year", "min_age",
   "total_volumes", "status", "summary", "isbn", "publish_date", "language",
 ];
 

@@ -300,6 +300,7 @@ pub async fn untagged_series(
             (SELECT b2.id FROM books b2 WHERE b2.series_id = s.id ORDER BY CASE WHEN b2.volume_type = 'regular' THEN 0 ELSE 1 END, b2.volume NULLS LAST LIMIT 1) AS first_book_id,
             (SELECT b2.updated_at FROM books b2 WHERE b2.series_id = s.id ORDER BY CASE WHEN b2.volume_type = 'regular' THEN 0 ELSE 1 END, b2.volume NULLS LAST LIMIT 1) AS first_book_updated_at,
             s.start_year,
+            s.min_age,
             s.genres,
             s.authors,
             s.description
@@ -342,6 +343,7 @@ pub async fn untagged_series(
             first_book_id: r.get("first_book_id"),
             first_book_updated_at: r.get("first_book_updated_at"),
             start_year: r.get("start_year"),
+            min_age: r.get("min_age"),
             genres: r.get::<Vec<String>, _>("genres"),
             authors: r.get::<Vec<String>, _>("authors"),
             description: r.get("description"),

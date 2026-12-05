@@ -21,6 +21,8 @@ export type SeriesDto = {
   anilist_url: string | null;
   cover_url: string | null;
   start_year: number | null;
+  /** Recommended minimum age in years (0 = all ages). */
+  min_age: number | null;
   genres: string[];
   user_rating: number | null;
   community_score: number | null;
@@ -218,6 +220,7 @@ export type SeriesMetadataDto = {
   description: string | null;
   publishers: string[];
   start_year: number | null;
+  min_age: number | null;
   total_volumes: number | null;
   status: string | null;
   book_author: string | null;
@@ -296,6 +299,8 @@ export type UpdateSeriesRequest = {
   description: string | null;
   publishers: string[];
   start_year: number | null;
+  /** Recommended minimum age in years (0 = all ages), null to clear. */
+  min_age: number | null;
   total_volumes: number | null;
   /** `ongoing`, `ended`, `hiatus`, `cancelled`, a mapped status, or null. */
   status?: string | null;

@@ -1,8 +1,8 @@
 //! Normalization of the series `metadata_json` stored on a metadata link.
 //!
 //! The series sync (`metadata::field_policy`) only reads `description`,
-//! `authors`, `publishers`, `start_year`, `cover_url` and `status` from the
-//! stored `metadata_json`. Several providers (Google Books, OpenLibrary,
+//! `authors`, `publishers`, `start_year`, `min_age`, `cover_url` and `status`
+//! from the stored `metadata_json`. Several providers (Google Books, OpenLibrary,
 //! ComicVine, AniList, SensCritique) only expose some of them as typed
 //! [`SeriesCandidate`] fields, so every server-side path that stores a link
 //! (manual match, batch auto-match, refresh) goes through these helpers. This
@@ -101,6 +101,36 @@ fn is_meaningful(value: &Value) -> bool {
         Value::String(s) => !s.trim().is_empty(),
         Value::Array(items) => !items.is_empty(),
         _ => true,
+    }
+}
+
+/// Turn a provider audience label into a minimum age in years.
+///
+/// Scraped providers expose free text (`Tout public`, `Ados`, `16+`, …) rather
+/// than a numeric rating. Digits win when present; otherwise the few labels
+/// used by BDTheque / BDphile are mapped. Unknown labels yield `None` so the
+/// series keeps whatever the user set.
+pub(crate) fn parse_min_age_label(label: &str) -> Option<i32> {
+    let normalized = label.trim().to_lowercase();
+    if normalized.is_empty() {
+        return None;
+    }
+
+    if let Some(digits) = normalized
+        .split(|c: char| !c.is_ascii_digit())
+        .find(|part| !part.is_empty())
+    {
+        return digits.parse().ok().filter(|age| *age <= 100);
+    }
+
+    if normalized.contains("tout public") || normalized.contains("jeunesse") {
+        Some(0)
+    } else if normalized.contains("ado") {
+        Some(12)
+    } else if normalized.contains("adulte") || normalized.contains("mature") {
+        Some(18)
+    } else {
+        None
     }
 }
 

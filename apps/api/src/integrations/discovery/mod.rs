@@ -75,6 +75,7 @@ pub struct AddToLibraryRequest {
     pub publishers: Option<Vec<String>>,
     pub genres: Option<Vec<String>>,
     pub start_year: Option<i32>,
+    pub min_age: Option<i32>,
     pub total_volumes: Option<i32>,
     pub status: Option<String>,
     pub cover_url: Option<String>,
@@ -931,6 +932,12 @@ pub async fn add_to_library(
     // the link provider: refresh/sync would fail with "Unknown provider".
     let metadata_provider = canonical_provider_name(&req.provider).to_string();
 
+    if let Some(min_age) = req.min_age {
+        if !(0..=100).contains(&min_age) {
+            return Err(ApiError::bad_request("min_age must be between 0 and 100"));
+        }
+    }
+
     // Build metadata_json with all the discovery-specific fields
     let metadata_json = serde_json::json!({
         "description": req.description,
@@ -938,6 +945,7 @@ pub async fn add_to_library(
         "publishers": req.publishers.as_deref().unwrap_or(&[]),
         "genres": req.genres.as_deref().unwrap_or(&[]),
         "start_year": req.start_year,
+        "min_age": req.min_age,
         "status": req.status,
         "cover_url": req.cover_url,
     });

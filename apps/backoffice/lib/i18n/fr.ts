@@ -235,6 +235,8 @@ const fr = {
 
   // Series page
   "series.title": "Séries",
+  "series.minAge": "Âge minimum conseillé",
+  "series.allAges": "Tout public",
   "series.searchPlaceholder": "Rechercher par nom de série...",
   "series.reading": "Lecture",
   "series.missing": "Manquant",
@@ -1255,6 +1257,8 @@ const fr = {
   "editSeries.namePlaceholder": "Nom de la série",
   "editSeries.startYear": "Année de début",
   "editSeries.startYearPlaceholder": "ex : 1990",
+  "editSeries.minAge": "Âge minimum",
+  "editSeries.minAgePlaceholder": "ex : 12 (0 = tout public)",
   "editSeries.totalVolumes": "Nombre de volumes",
   "editSeries.status": "Statut",
   "editSeries.authors": "Auteur(s)",
@@ -1334,6 +1338,7 @@ const fr = {
   "field.authors": "Auteurs",
   "field.publishers": "Éditeurs",
   "field.start_year": "Année",
+  "field.min_age": "Âge minimum",
   "field.total_volumes": "Nb volumes",
   "field.status": "Statut",
   "field.summary": "Résumé",

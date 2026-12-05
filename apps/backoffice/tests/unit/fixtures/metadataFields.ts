@@ -10,6 +10,7 @@ export const METADATA_FIELDS_CATALOG: MetadataFieldCatalogDto = {
     { key: "authors", lockable: true, clearable: true },
     { key: "publishers", lockable: true, clearable: true },
     { key: "start_year", lockable: true, clearable: true },
+    { key: "min_age", lockable: true, clearable: true },
     { key: "total_volumes", lockable: true, clearable: true },
     { key: "status", lockable: true, clearable: true },
     { key: "genres", lockable: false, clearable: false },

@@ -3,6 +3,7 @@ use serde::Deserialize;
 
 use super::scoring::{self, Score};
 use super::scraping::{self, absolute, text};
+use super::series_metadata::parse_min_age_label;
 use super::{
     BookCandidate, MatchingPolicy, MetadataProvider, ProviderConfig, ProviderError, SeriesCandidate,
 };
@@ -313,6 +314,7 @@ async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidat
     let mut start_year = None;
     let mut total_volumes = None;
     let mut status = None;
+    let mut min_age = None;
     let row_sel = Selector::parse("table tr").unwrap();
     for row in doc.select(&row_sel) {
         let cells: Vec<String> = row
@@ -343,6 +345,9 @@ async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidat
                 let digits: String = v.chars().filter(char::is_ascii_digit).collect();
                 (digits.len() == 4).then(|| digits.parse().ok()).flatten()
             });
+        }
+        if label.contains("public") || label.contains("âge") {
+            min_age = parse_min_age_label(&cells[1]);
         }
         if label.contains("statut") {
             status = row
@@ -379,6 +384,7 @@ async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidat
             "publishers": publishers,
             "start_year": start_year,
             "total_volumes": total_volumes,
+            "min_age": min_age,
             "status": status,
             "cover_url": cover_url,
             "rating": rating.map(|(r, _, _)| r),

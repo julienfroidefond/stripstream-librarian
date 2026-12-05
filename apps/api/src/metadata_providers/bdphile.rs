@@ -2,6 +2,7 @@ use scraper::{Html, Selector};
 
 use super::scoring::{self, Score};
 use super::scraping::{self, absolute, text};
+use super::series_metadata::parse_min_age_label;
 use super::{
     BookCandidate, MatchingPolicy, MetadataProvider, ProviderConfig, ProviderError, SeriesCandidate,
 };
@@ -376,6 +377,9 @@ async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidat
             (digits.len() == 4).then(|| digits.parse().ok()).flatten()
         });
     let rating = parse_album_ratings(&doc);
+    let min_age = dd_after_tooltip(&doc, "Public")
+        .map(text)
+        .and_then(|value| parse_min_age_label(&value));
 
     Ok(SeriesCandidate {
         external_id: path.to_string(),
@@ -394,6 +398,7 @@ async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidat
             "publishers": publishers,
             "start_year": start_year,
             "total_volumes": total_volumes,
+            "min_age": min_age,
             "status": status,
             "cover_url": cover_url,
             "rating": rating.map(|(r, _)| r),

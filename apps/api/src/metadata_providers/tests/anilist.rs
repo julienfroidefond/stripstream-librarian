@@ -498,3 +498,12 @@ fn test_parse_media_to_candidate_volumes_source() {
     assert_eq!(c3.total_volumes, None);
     assert_eq!(c3.metadata_json["volume_source"], "unknown");
 }
+
+#[test]
+fn adult_flag_maps_to_18_plus() {
+    use serde_json::json;
+
+    assert_eq!(min_age_from_media(&json!({ "isAdult": true })), Some(18));
+    assert_eq!(min_age_from_media(&json!({ "isAdult": false })), None);
+    assert_eq!(min_age_from_media(&json!({})), None);
+}
