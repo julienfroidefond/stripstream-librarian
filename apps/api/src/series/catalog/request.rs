@@ -137,7 +137,7 @@ fn parse_gap(value: &str) -> Result<super::Gap, ApiError> {
     super::Gap::parse(value).ok_or_else(|| {
         ApiError::bad_request(format!(
             "invalid gap '{value}': expected no_description, no_genre, no_authors, \
-             no_publishers, no_year, no_cover or no_community_score"
+             no_publishers, no_year, no_cover, no_min_age or no_community_score"
         ))
     })
 }

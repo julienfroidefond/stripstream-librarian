@@ -11,7 +11,7 @@ La page est divisée en deux onglets :
 
 | Onglet | Portée | Champs surveillés |
 |--------|--------|-------------------|
-| **Séries** | Une ligne par série | Description, genres, auteurs, éditeurs, année de début, couverture, note communautaire |
+| **Séries** | Une ligne par série | Description, genres, auteurs, éditeurs, année de début, couverture, âge minimum, note communautaire |
 | **Livres** | Une ligne par livre | Résumé, ISBN, couverture, auteur, date de publication, langue, numéro de volume |
 
 Chaque onglet affiche un tableau avec les colonnes pertinentes (nom, fournisseur de métadonnées, statut, année, genres, tomes, manquants, note pour les séries ; titre, série, tome, auteurs, langue, pages, format, résumé, ISBN pour les livres).
@@ -21,7 +21,7 @@ Chaque onglet affiche un tableau avec les colonnes pertinentes (nom, fournisseur
 Au-dessus du tableau, une rangée de **puces** permet de filtrer sur une lacune précise. Chaque puce affiche le nombre d'éléments concernés :
 
 - **Toutes** — aucun filtre, la liste complète
-- **Sans description**, **Sans genre**, **Sans auteur**, **Sans éditeur**, **Sans année**, **Sans couverture**, **Sans note communautaire** (onglet Séries)
+- **Sans description**, **Sans genre**, **Sans auteur**, **Sans éditeur**, **Sans année**, **Sans couverture**, **Sans âge minimum**, **Sans note communautaire** (onglet Séries)
 - **Sans résumé**, **Sans ISBN**, **Sans couverture**, **Sans auteur**, **Sans date de publication**, **Sans langue**, **Sans numéro de volume** (onglet Livres)
 
 Cliquer sur une puce filtre le tableau ; recliquer sur **Toutes** retire le filtre.
@@ -44,13 +44,13 @@ Chaque ligne du tableau renvoie vers la série ou le livre concerné. Depuis la 
 - **Lancer un auto-match** pour lier automatiquement les séries non liées (voir [Auto-match & Refresh](/metadata/batch-refresh))
 
 :::note[Détails techniques]
-**Endpoint** : `GET /metadata/gaps/summary` (scope `read`), avec un paramètre optionnel `library_id`. Il renvoie 16 compteurs agrégés (8 pour les séries, 8 pour les livres).
+**Endpoint** : `GET /metadata/gaps/summary` (scope `read`), avec un paramètre optionnel `library_id`. Il renvoie 17 compteurs agrégés (9 pour les séries, 8 pour les livres).
 
 **Filtres de liste** : les endpoints `GET /series`, `GET /libraries/{library_id}/series` et `GET /books` acceptent un paramètre `gap=` :
 
 | Endpoint | Valeurs de `gap` |
 |----------|------------------|
-| `GET /series`, `GET /libraries/{library_id}/series` | `no_description`, `no_genre`, `no_authors`, `no_publishers`, `no_year`, `no_cover`, `no_community_score` |
+| `GET /series`, `GET /libraries/{library_id}/series` | `no_description`, `no_genre`, `no_authors`, `no_publishers`, `no_year`, `no_cover`, `no_min_age`, `no_community_score` |
 | `GET /books` | `no_summary`, `no_isbn`, `no_cover`, `no_author`, `no_publish_date`, `no_language`, `no_volume` |
 
 Le catalogue des séries valide la valeur : une valeur inconnue renvoie `400` avec la liste des
@@ -63,5 +63,6 @@ les puces et les tableaux filtrés ne peuvent jamais diverger.
 - *Sans couverture* (série) : `cover_url` nul ou vide ; (livre) : `analysis_status = 'cover_pending'` (nombre de pages connu, miniature encore à générer). Les livres `discovered` et `failed` n'ont pas encore de miniature mais ne sont pas comptés comme une lacune de métadonnées.
 - *Sans auteur* (livre) : ni `authors` (tableau non vide) ni `author` (chaîne non vide)
 - *Sans numéro de volume* : `volume` nul
+- *Sans âge minimum* (série) : `min_age` nul
 - *Sans note communautaire* (série) : aucun lien fournisseur approuvé ne porte de note exploitable (`provider_rating` nul ou ≤ 0)
 :::

@@ -57,6 +57,7 @@ pub enum Gap {
     Publishers,
     Year,
     Cover,
+    MinAge,
     CommunityScore,
 }
 
@@ -69,6 +70,7 @@ impl Gap {
             "no_publishers" => Some(Self::Publishers),
             "no_year" => Some(Self::Year),
             "no_cover" => Some(Self::Cover),
+            "no_min_age" => Some(Self::MinAge),
             "no_community_score" => Some(Self::CommunityScore),
             _ => None,
         }
