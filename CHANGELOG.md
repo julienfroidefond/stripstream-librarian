@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.202 — 2026-12-06
+
+### Nouveautés
+
+- **metadata** — make table columns configurable per tab ([#353](https://github.com/julienfroidefond/stripstream-librarian/pull/353))
+
 ## v3.32.201 — 2026-12-06
 
 ### Corrections
