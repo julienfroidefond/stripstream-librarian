@@ -14,7 +14,18 @@ La page est divisée en deux onglets :
 | **Séries** | Une ligne par série | Description, genres, auteurs, éditeurs, année de début, couverture, âge minimum, note communautaire |
 | **Livres** | Une ligne par livre | Résumé, ISBN, couverture, auteur, date de publication, langue, numéro de volume |
 
-Chaque onglet affiche un tableau avec les colonnes pertinentes (nom, fournisseur de métadonnées, statut, année, genres, tomes, manquants, note pour les séries ; titre, série, tome, auteurs, langue, pages, format, résumé, ISBN pour les livres).
+Chaque onglet affiche un tableau avec une sélection de colonnes par défaut (nom, fournisseur de métadonnées, statut, année, genres, tomes, manquants, note pour les séries ; titre, série, tome, auteurs, langue, pages, format, résumé, ISBN pour les livres).
+
+## Choisir les colonnes
+
+Le bouton **Colonnes**, à droite du compteur de résultats, ouvre une modale listant **tous les champs disponibles** pour l'onglet courant. Cochez ou décochez les colonnes voulues, puis **Appliquer** : le tableau est relu immédiatement.
+
+- Chaque onglet garde sa propre sélection, mémorisée dans un cookie du navigateur (`metadata_columns_series` / `metadata_columns_books`) : elle est conservée d'une visite à l'autre et d'un appareil à l'autre tant que le cookie existe.
+- La colonne d'identité (**Nom** pour les séries, **Titre** pour les livres) ne peut pas être masquée.
+- **Par défaut** rétablit la sélection d'origine ; **Tout afficher** coche toutes les colonnes.
+- Colonnes optionnelles des séries : bibliothèque, âge minimum, tomes lus. Des livres : bibliothèque, type de tome, taille du fichier, date de publication, statut de lecture, date de mise à jour.
+
+La modale est utilisable sur mobile : la liste passe en une colonne et défile dans le panneau. Avec de nombreuses colonnes, le tableau défile horizontalement.
 
 ## Filtrer par lacune
 

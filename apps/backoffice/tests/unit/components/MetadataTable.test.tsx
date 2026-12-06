@@ -132,6 +132,57 @@ describe("MetadataSeriesTable", () => {
 
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
+
+  it("only renders the selected columns", () => {
+    render(
+      <MetadataSeriesTable
+        series={[makeSeries()]}
+        t={t}
+        knownStatuses={{}}
+        visibleColumns={["name", "provider"]}
+      />
+    );
+
+    expect(screen.getByRole("columnheader", { name: "metadata.table.name" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "metadata.table.provider" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "metadata.table.cover" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "metadata.table.rating" })).not.toBeInTheDocument();
+  });
+
+  it("always restores the required name column", () => {
+    render(
+      <MetadataSeriesTable
+        series={[makeSeries({ name: "Frieren" })]}
+        t={t}
+        knownStatuses={{}}
+        visibleColumns={["provider"]}
+      />
+    );
+
+    expect(screen.getByRole("columnheader", { name: "metadata.table.name" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Frieren" })).toBeInTheDocument();
+  });
+
+  it("renders the opt-in library, age and read columns", () => {
+    render(
+      <MetadataSeriesTable
+        series={[
+          makeSeries({ library_id: "lib-1", min_age: 16, book_count: 5, books_read_count: 2 }),
+          makeSeries({ series_id: "series-2", library_id: "lib-2", min_age: 0 }),
+        ]}
+        t={t}
+        knownStatuses={{}}
+        libraryNames={{ "lib-1": "Manga" }}
+        visibleColumns={["name", "library", "age", "read"]}
+      />
+    );
+
+    expect(screen.getByRole("columnheader", { name: "metadata.table.minAge" })).toBeInTheDocument();
+    expect(screen.getByText("Manga")).toBeInTheDocument();
+    expect(screen.getByText("16+")).toBeInTheDocument();
+    expect(screen.getByText("metadata.age.allAges")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+  });
 });
 
 describe("MetadataBooksTable", () => {
@@ -202,5 +253,48 @@ describe("MetadataBooksTable", () => {
     render(<MetadataBooksTable books={[makeBook({ series: null })]} t={t} />);
 
     expect(screen.getByText("books.unclassified")).toBeInTheDocument();
+  });
+
+  it("only renders the selected columns and keeps the required title", () => {
+    render(
+      <MetadataBooksTable
+        books={[makeBook({ title: "Alpha" })]}
+        t={t}
+        visibleColumns={["pages"]}
+      />
+    );
+
+    expect(screen.getByRole("columnheader", { name: "metadata.table.title" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "metadata.table.pages" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "metadata.table.isbn" })).not.toBeInTheDocument();
+  });
+
+  it("renders the opt-in library, size, publication, reading and updated columns", () => {
+    render(
+      <MetadataBooksTable
+        books={[
+          makeBook({
+            library_id: "lib-1",
+            file_size: 1024 * 1024,
+            publish_date: "2021-03-04",
+            reading_status: "reading",
+            updated_at: "2024-06-15T12:00:00.000Z",
+            volume_type: "hs",
+          }),
+        ]}
+        t={t}
+        libraryNames={{ "lib-1": "BD" }}
+        locale="en"
+        visibleColumns={["title", "library", "size", "publishDate", "readingStatus", "updated", "volumeType"]}
+      />
+    );
+
+    expect(screen.getByRole("columnheader", { name: "metadata.table.size" })).toBeInTheDocument();
+    expect(screen.getByText("BD")).toBeInTheDocument();
+    expect(screen.getByText("1.0 MB")).toBeInTheDocument();
+    expect(screen.getByText("2021-03-04")).toBeInTheDocument();
+    expect(screen.getByText("status.reading")).toBeInTheDocument();
+    expect(screen.getByText("volumeType.hs")).toBeInTheDocument();
+    expect(screen.getByText(/2024/)).toBeInTheDocument();
   });
 });
