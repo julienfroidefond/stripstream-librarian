@@ -845,3 +845,56 @@ fn resolve_link_provider_falls_back_to_google_books() {
         );
     }
 }
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn apply_series_never_lowers_a_mature_series_below_the_floor(pool: sqlx::PgPool) {
+    let lib_id = create_test_library(&pool, "sync_min_age_floor").await;
+    let series_id = create_series(&pool, lib_id, "Chainsaw Man").await;
+    // Tagging it mature already raises the age to the floor.
+    sqlx::query("UPDATE series SET genres = ARRAY[$1] WHERE id = $2")
+        .bind(stripstream_core::min_age::MATURE_GENRE)
+        .bind(series_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        series_field::<Option<i32>>(&pool, series_id, "min_age").await,
+        Some(16)
+    );
+
+    // BDTheque labels Chainsaw Man "Ados - Adultes", which parses as 12.
+    let links = vec![link("bdtheque", true, serde_json::json!({"min_age": 12}))];
+    let report = field_policy::apply_series(&pool, lib_id, "Chainsaw Man", &links)
+        .await
+        .unwrap();
+
+    let min_age: Option<i32> = series_field(&pool, series_id, "min_age").await;
+    assert_eq!(
+        min_age,
+        Some(16),
+        "the mature tag outranks the provider audience"
+    );
+    assert!(
+        !report.fields_updated.iter().any(|c| c.field == "min_age"),
+        "the sync stores the age the row already had, so it reports no change"
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn apply_series_stores_a_low_age_on_a_neutral_series(pool: sqlx::PgPool) {
+    let lib_id = create_test_library(&pool, "sync_min_age_neutral").await;
+    let series_id = create_series(&pool, lib_id, "Tintin").await;
+    sqlx::query("UPDATE series SET genres = ARRAY['🗺️ Aventure'] WHERE id = $1")
+        .bind(series_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let links = vec![link("bdtheque", true, serde_json::json!({"min_age": 12}))];
+    field_policy::apply_series(&pool, lib_id, "Tintin", &links)
+        .await
+        .unwrap();
+
+    let min_age: Option<i32> = series_field(&pool, series_id, "min_age").await;
+    assert_eq!(min_age, Some(12), "the floor only applies to mature series");
+}

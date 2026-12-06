@@ -7,6 +7,7 @@ pub mod fingerprint;
 pub mod heartbeat;
 pub mod http;
 pub mod limits;
+pub mod min_age;
 pub mod paths;
 pub mod schedule;
 pub mod series_identity;

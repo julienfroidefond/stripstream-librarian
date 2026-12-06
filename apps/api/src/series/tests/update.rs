@@ -8,6 +8,8 @@ use axum::Json;
 use serde_json::json;
 use uuid::Uuid;
 
+use stripstream_core::min_age::MATURE_GENRE;
+
 use crate::series::update::{update_series_by_id, UpdateSeriesRequest};
 use crate::state::test_state;
 
@@ -250,4 +252,151 @@ async fn update_series_without_locked_fields_clears_them(pool: sqlx::PgPool) {
         json!({}),
         "the existing PATCH contract treats an absent locked_fields as an empty map"
     );
+}
+
+/// `PATCH` request carrying genres and an age, everything else as in
+/// [`request`].
+fn mature_request(genres: &[&str], min_age: Option<i32>) -> UpdateSeriesRequest {
+    let mut body = request(None);
+    body.genres = genres.iter().map(|genre| genre.to_string()).collect();
+    body.min_age = min_age;
+    body
+}
+
+async fn stored_min_age(pool: &sqlx::PgPool, series_id: Uuid) -> Option<i32> {
+    sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(series_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_raises_a_mature_age_to_the_floor(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_mature_floor").await;
+    let series_id = create_test_series(&pool, library_id, "Chainsaw Man").await;
+
+    // BDTheque calls it "Ados - Adultes", which the sync parses as 12. The
+    // mature tag outranks the provider label.
+    let _ = update_series_by_id(
+        State(state),
+        None,
+        Path(series_id),
+        Json(mature_request(&[MATURE_GENRE], Some(12))),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(16));
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_never_clears_the_age_of_a_mature_series(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_mature_clear").await;
+    let series_id = create_test_series(&pool, library_id, "Chainsaw Man").await;
+
+    let _ = update_series_by_id(
+        State(state),
+        None,
+        Path(series_id),
+        Json(mature_request(&[MATURE_GENRE], None)),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        stored_min_age(&pool, series_id).await,
+        Some(16),
+        "unknown age on a mature series means the floor, not 'visible to everyone'"
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_keeps_an_explicit_adult_age(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_mature_adult").await;
+    let series_id = create_test_series(&pool, library_id, "Chainsaw Man").await;
+
+    let _ = update_series_by_id(
+        State(state),
+        None,
+        Path(series_id),
+        Json(mature_request(&[MATURE_GENRE], Some(18))),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(18));
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_lowers_the_age_once_the_mature_tag_is_removed(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_mature_removed").await;
+    let series_id = create_test_series(&pool, library_id, "Chainsaw Man").await;
+
+    sqlx::query("UPDATE series SET genres = ARRAY[$2], min_age = 16 WHERE id = $1")
+        .bind(series_id)
+        .bind(MATURE_GENRE)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let _ = update_series_by_id(
+        State(state),
+        None,
+        Path(series_id),
+        Json(mature_request(&["😄 Comédie"], Some(12))),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        stored_min_age(&pool, series_id).await,
+        Some(12),
+        "the floor only exists while the tag is on the series"
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn raw_writes_raise_the_age_of_a_mature_series(pool: sqlx::PgPool) {
+    let library_id = create_test_library(&pool, "series_mature_trigger").await;
+
+    // Insert path: an explicit age below the floor is raised.
+    let series_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO series (id, library_id, name, genres, min_age, created_at, updated_at) \
+         VALUES (gen_random_uuid(), $1, 'Chainsaw Man', ARRAY[$2], 12, NOW(), NOW()) RETURNING id",
+    )
+    .bind(library_id)
+    .bind(MATURE_GENRE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(16));
+
+    // Update path: clearing the age keeps the floor (metadata sync, genre
+    // assignment and rename all go through this trigger).
+    sqlx::query("UPDATE series SET min_age = NULL WHERE id = $1")
+        .bind(series_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(16));
+
+    sqlx::query("UPDATE series SET min_age = 6 WHERE id = $1")
+        .bind(series_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(16));
+
+    // Removing the tag releases the floor.
+    sqlx::query("UPDATE series SET genres = ARRAY['😄 Comédie'], min_age = 6 WHERE id = $1")
+        .bind(series_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored_min_age(&pool, series_id).await, Some(6));
 }

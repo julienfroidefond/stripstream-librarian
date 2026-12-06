@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use stripstream_core::min_age::MATURE_GENRE;
+
 use super::*;
 use crate::series::SeriesItem;
 use crate::state::test_state;
@@ -123,6 +125,23 @@ async fn updated_at_of(pool: &PgPool, series_id: Uuid) -> DateTime<Utc> {
         .fetch_one(pool)
         .await
         .unwrap()
+}
+
+async fn min_age_of(pool: &PgPool, series_id: Uuid) -> Option<i32> {
+    sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(series_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn set_min_age(pool: &PgPool, series_id: Uuid, min_age: Option<i32>) {
+    sqlx::query("UPDATE series SET min_age = $2 WHERE id = $1")
+        .bind(series_id)
+        .bind(min_age)
+        .execute(pool)
+        .await
+        .unwrap();
 }
 
 async fn create_book(
@@ -515,6 +534,40 @@ async fn assign_genre_unknown_series_is_noop(pool: PgPool) {
 
     assert_eq!(res, json!({ "ok": true }));
     assert_eq!(genres_of(&pool, series).await, vec!["Action"]);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn assign_genre_mature_raises_the_min_age(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1", &[]).await;
+    set_min_age(&pool, series, Some(12)).await;
+
+    let _ = assign_genre(State(state), assign_body(MATURE_GENRE, vec![series]))
+        .await
+        .unwrap();
+
+    assert_eq!(genres_of(&pool, series).await, vec![MATURE_GENRE]);
+    assert_eq!(
+        min_age_of(&pool, series).await,
+        Some(16),
+        "tagging a series mature raises its age to the floor"
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn rename_genre_into_mature_raises_the_min_age(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1", &["Action"]).await;
+    set_min_age(&pool, series, Some(6)).await;
+
+    let _ = rename_genre(State(state), path("Action"), rename_body(MATURE_GENRE))
+        .await
+        .unwrap();
+
+    assert_eq!(genres_of(&pool, series).await, vec![MATURE_GENRE]);
+    assert_eq!(min_age_of(&pool, series).await, Some(16));
 }
 
 // ---------------------------------------------------------------------------
