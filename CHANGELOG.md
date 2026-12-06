@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.200 — 2026-12-06
+
+### Corrections
+
+- **series** — order the book metadata fallback and stop touching books on PATCH ([#351](https://github.com/julienfroidefond/stripstream-librarian/pull/351))
+
 ## v3.32.199 — 2026-12-06
 
 ### Corrections
