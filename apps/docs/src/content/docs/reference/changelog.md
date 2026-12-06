@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.197 — 2026-12-06
+
+### Nouveautés
+
+- **users** — add a per-reader series age restriction ([#348](https://github.com/julienfroidefond/stripstream-librarian/pull/348))
+
 ## v3.32.196 — 2026-12-05
 
 ### Nouveautés
