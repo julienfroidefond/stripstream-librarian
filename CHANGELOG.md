@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.198 — 2026-12-06
+
+### Nouveautés
+
+- **series** — filter the catalogue by recommended age ([#349](https://github.com/julienfroidefond/stripstream-librarian/pull/349))
+
 ## v3.32.197 — 2026-12-06
 
 ### Nouveautés
