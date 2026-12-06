@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.199 — 2026-12-06
+
+### Corrections
+
+- **metadata** — parse "Tous publics" and expose series_id on links ([#350](https://github.com/julienfroidefond/stripstream-librarian/pull/350))
+
 ## v3.32.198 — 2026-12-06
 
 ### Nouveautés
