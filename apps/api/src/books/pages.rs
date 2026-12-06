@@ -19,7 +19,7 @@ use super::files::current_book_file;
 use super::renderer::{
     ArchivePages, Origin, OutputFormat, PageRenderer, PageSpec, RenderOptions, Urgency,
 };
-use crate::users::genre_restrictions::ensure_book_visible;
+use crate::users::restrictions::ensure_book_visible;
 use crate::{auth::AuthUser, error::ApiError, state::AppState};
 
 /// Pages rendered in the background after a freshly rendered page.

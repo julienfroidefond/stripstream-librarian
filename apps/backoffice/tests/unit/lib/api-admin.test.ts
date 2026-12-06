@@ -33,6 +33,7 @@ import {
   rebuildThumbnails,
   regenerateThumbnails,
   revokeToken,
+  setUserAgeRestriction,
   setUserGenreRestrictions,
   updateUser,
   upsertStatusMapping,
@@ -132,6 +133,20 @@ describe("admin users and tokens", () => {
       url: "http://api:7080/admin/users/u1/genre-restrictions",
       method: "PUT",
       body: { blocked_genres: ["Action"] },
+    });
+
+    await setUserAgeRestriction("u1", 12);
+    expect(lastCall()).toMatchObject({
+      url: "http://api:7080/admin/users/u1/age-restriction",
+      method: "PUT",
+      body: { age_limit: 12 },
+    });
+
+    await setUserAgeRestriction("u1", null);
+    expect(lastCall()).toMatchObject({
+      url: "http://api:7080/admin/users/u1/age-restriction",
+      method: "PUT",
+      body: { age_limit: null },
     });
   });
 

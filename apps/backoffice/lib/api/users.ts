@@ -9,6 +9,7 @@ import type { ReadingStatus } from "./books";
 export type UserDto = {
   id: string;
   username: string;
+  age_limit: number | null;
   token_count: number;
   books_read: number;
   books_reading: number;
@@ -51,6 +52,18 @@ export async function setUserGenreRestrictions(userId: string, blockedGenres: st
   return apiFetch<UserGenreRestrictionsDto>(`/admin/users/${userId}/genre-restrictions`, {
     method: "PUT",
     body: JSON.stringify({ blocked_genres: blockedGenres }),
+  });
+}
+
+export type UserAgeRestrictionDto = {
+  age_limit: number | null;
+};
+
+/** Highest `series.min_age` the reader is shown; `null` removes the restriction. */
+export async function setUserAgeRestriction(userId: string, ageLimit: number | null): Promise<UserAgeRestrictionDto> {
+  return apiFetch<UserAgeRestrictionDto>(`/admin/users/${userId}/age-restriction`, {
+    method: "PUT",
+    body: JSON.stringify({ age_limit: ageLimit }),
   });
 }
 

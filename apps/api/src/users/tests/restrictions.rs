@@ -1,6 +1,7 @@
-//! Genre restrictions on direct-access endpoints: a reader gets a 404 on a
-//! book (or series) whose series carries one of their blocked genres, an
-//! unrestricted caller (admin token, `None`) is never filtered.
+//! Reader restrictions on direct-access endpoints: a reader gets a 404 on a
+//! book (or series) whose series carries one of their blocked genres or is
+//! classified above their age limit; an unrestricted caller (admin token,
+//! `None`) is never filtered.
 
 use axum::extract::{Extension, Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -9,7 +10,10 @@ use axum::Json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{ensure_book_visible, ensure_series_visible, series_visible};
+use super::{
+    ensure_book_visible, ensure_series_visible, get_age_restriction, series_visible,
+    set_age_restriction, SetAgeRestrictionRequest,
+};
 use crate::auth::AuthUser;
 use crate::reading::{get_reading_progress, update_reading_progress, UpdateReadingProgressRequest};
 use crate::state::test_state;
@@ -21,6 +25,11 @@ struct Fixture {
     open_series: Uuid,
     open_book: Uuid,
     loose_book: Uuid,
+    /// `min_age` above the reader's limit.
+    age_blocked_series: Uuid,
+    age_blocked_book: Uuid,
+    /// No `min_age`: never hidden by age.
+    unrated_series: Uuid,
 }
 
 async fn insert_series(pool: &PgPool, lib: Uuid, name: &str, genres: &[&str]) -> Uuid {
@@ -34,6 +43,24 @@ async fn insert_series(pool: &PgPool, lib: Uuid, name: &str, genres: &[&str]) ->
     .fetch_one(pool)
     .await
     .unwrap()
+}
+
+async fn set_min_age(pool: &PgPool, series_id: Uuid, min_age: i32) {
+    sqlx::query("UPDATE series SET min_age = $1 WHERE id = $2")
+        .bind(min_age)
+        .bind(series_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn set_age_limit(pool: &PgPool, user_id: Uuid, age_limit: Option<i32>) {
+    sqlx::query("UPDATE users SET age_limit = $1 WHERE id = $2")
+        .bind(age_limit)
+        .bind(user_id)
+        .execute(pool)
+        .await
+        .unwrap();
 }
 
 async fn insert_book(pool: &PgPool, lib: Uuid, series_id: Option<Uuid>) -> Uuid {
@@ -65,9 +92,15 @@ async fn fixture(pool: &PgPool) -> Fixture {
         .execute(pool)
         .await
         .unwrap();
+    set_age_limit(pool, reader, Some(12)).await;
 
     let blocked_series = insert_series(pool, lib, "Blocked", &["Action", "Mature"]).await;
     let open_series = insert_series(pool, lib, "Open", &["Action"]).await;
+    set_min_age(pool, open_series, 12).await;
+    let age_blocked_series = insert_series(pool, lib, "Adult", &["Action"]).await;
+    set_min_age(pool, age_blocked_series, 18).await;
+    let unrated_series = insert_series(pool, lib, "Unrated", &["Action"]).await;
+
     Fixture {
         reader,
         blocked_series,
@@ -75,6 +108,9 @@ async fn fixture(pool: &PgPool) -> Fixture {
         open_series,
         open_book: insert_book(pool, lib, Some(open_series)).await,
         loose_book: insert_book(pool, lib, None).await,
+        age_blocked_series,
+        age_blocked_book: insert_book(pool, lib, Some(age_blocked_series)).await,
+        unrated_series,
     }
 }
 
@@ -99,6 +135,13 @@ async fn helpers_apply_the_listing_rule(pool: PgPool) {
     assert!(series_visible(&pool, Some(f.reader), f.open_series)
         .await
         .unwrap());
+    assert!(!series_visible(&pool, Some(f.reader), f.age_blocked_series)
+        .await
+        .unwrap());
+    // `min_age` equal to the limit is allowed; a missing value is never hidden.
+    assert!(series_visible(&pool, Some(f.reader), f.unrated_series)
+        .await
+        .unwrap());
     assert!(series_visible(&pool, None, f.blocked_series).await.unwrap());
     assert!(!series_visible(&pool, None, Uuid::new_v4()).await.unwrap());
 
@@ -107,9 +150,19 @@ async fn helpers_apply_the_listing_rule(pool: PgPool) {
             .await
             .is_err()
     );
+    assert!(
+        ensure_series_visible(&pool, Some(f.reader), f.age_blocked_series)
+            .await
+            .is_err()
+    );
     assert!(ensure_book_visible(&pool, Some(f.reader), f.blocked_book)
         .await
         .is_err());
+    assert!(
+        ensure_book_visible(&pool, Some(f.reader), f.age_blocked_book)
+            .await
+            .is_err()
+    );
     assert!(ensure_book_visible(&pool, Some(f.reader), f.open_book)
         .await
         .is_ok());
@@ -124,6 +177,91 @@ async fn helpers_apply_the_listing_rule(pool: PgPool) {
     assert!(ensure_book_visible(&pool, None, Uuid::new_v4())
         .await
         .is_ok());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn age_limit_is_optional_and_zero_only_shows_all_ages(pool: PgPool) {
+    let f = fixture(&pool).await;
+
+    set_age_limit(&pool, f.reader, None).await;
+    assert!(series_visible(&pool, Some(f.reader), f.age_blocked_series)
+        .await
+        .unwrap());
+
+    set_age_limit(&pool, f.reader, Some(0)).await;
+    assert!(!series_visible(&pool, Some(f.reader), f.age_blocked_series)
+        .await
+        .unwrap());
+    // `0` on the series means "all ages" and stays visible at any limit, while
+    // a series recommended from age 12 is hidden under a 0 limit.
+    assert!(!series_visible(&pool, Some(f.reader), f.open_series)
+        .await
+        .unwrap());
+    set_min_age(&pool, f.open_series, 0).await;
+    assert!(series_visible(&pool, Some(f.reader), f.open_series)
+        .await
+        .unwrap());
+    assert!(series_visible(&pool, Some(f.reader), f.unrated_series)
+        .await
+        .unwrap());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn age_restriction_endpoints_roundtrip(pool: PgPool) {
+    let f = fixture(&pool).await;
+    let state = test_state(pool);
+
+    let Json(current) = get_age_restriction(State(state.clone()), Path(f.reader))
+        .await
+        .unwrap();
+    assert_eq!(current.age_limit, Some(12));
+
+    let Json(updated) = set_age_restriction(
+        State(state.clone()),
+        Path(f.reader),
+        Json(SetAgeRestrictionRequest {
+            age_limit: Some(16),
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated.age_limit, Some(16));
+
+    let Json(cleared) = set_age_restriction(
+        State(state.clone()),
+        Path(f.reader),
+        Json(SetAgeRestrictionRequest { age_limit: None }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(cleared.age_limit, None);
+
+    let r = set_age_restriction(
+        State(state.clone()),
+        Path(f.reader),
+        Json(SetAgeRestrictionRequest {
+            age_limit: Some(101),
+        }),
+    )
+    .await;
+    assert_eq!(status_of(r), StatusCode::BAD_REQUEST);
+
+    let r = set_age_restriction(
+        State(state),
+        Path(Uuid::new_v4()),
+        Json(SetAgeRestrictionRequest {
+            age_limit: Some(12),
+        }),
+    )
+    .await;
+    assert_eq!(status_of(r), StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_age_restriction_unknown_user_is_404(pool: PgPool) {
+    let state = test_state(pool);
+    let r = get_age_restriction(State(state), Path(Uuid::new_v4())).await;
+    assert_eq!(status_of(r), StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]

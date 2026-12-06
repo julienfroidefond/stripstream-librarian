@@ -8,7 +8,7 @@ use sqlx::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::users::genre_restrictions::ensure_book_visible;
+use crate::users::restrictions::ensure_book_visible;
 use crate::{auth::AuthUser, error::ApiError, state::AppState};
 
 #[derive(Serialize, ToSchema)]

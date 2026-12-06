@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use super::{Gap, MetadataLink, RatingFilter, SeriesRequest, SeriesScope, SeriesSort};
 use crate::series::helpers;
+use crate::users::restrictions::visible_series_cond;
 
 /// The reading status expression shared by the filter and the projection.
 const READING_STATUS_EXPR: &str = r#"CASE
@@ -306,9 +307,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
         RatingFilter::Unrated => "AND sur.rating IS NULL",
     };
 
-    let genre_restriction_cond = format!(
-        "AND ({user_param}::uuid IS NULL OR NOT EXISTS (SELECT 1 FROM user_genre_restrictions ugr WHERE ugr.user_id = {user_param} AND ugr.genre = ANY(s.genres)))"
-    );
+    let restriction_cond = visible_series_cond(&user_param);
 
     // A scope that borrows a set (favourites, ongoing) expresses its
     // missing-count predicate as a membership test on that set.
@@ -403,7 +402,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
               {genre_cond}
               {volume_type_cond}
               {rating_cond}
-              {genre_restriction_cond}
+              AND {restriction_cond}
               {scope_cond}
         ),
         total AS (SELECT COUNT(*) AS total_count FROM filtered),

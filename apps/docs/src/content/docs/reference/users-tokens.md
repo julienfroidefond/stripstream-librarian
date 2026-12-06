@@ -47,6 +47,14 @@ La restriction s'applique aussi en accès direct : les livres d'une série bloqu
 
 Renommer ou fusionner un genre depuis la page Genres reporte les restrictions sur le nouveau nom : un utilisateur qui bloquait l'ancien genre bloque le nouveau. Supprimer un genre conserve la restriction, qui s'appliquera à nouveau si le genre réapparaît.
 
+### Restriction par âge
+
+Chaque série peut porter un âge minimum recommandé (`Âge min`, de 0 = tout public à 100). Pour un utilisateur, vous pouvez définir un **âge maximum autorisé** : toutes les séries dont l'âge minimum recommandé est supérieur sont masquées, avec la même portée que les genres bloqués (bibliothèque, recherche, recommandations, séries en cours, listes de lecture, accès direct en `404`).
+
+Cliquez sur **Limite d'âge** dans la colonne Actions d'un utilisateur, saisissez un âge entre 0 et 100, puis **Enregistrer**. Laissez le champ vide pour retirer la restriction (comportement par défaut).
+
+Une série dont l'âge minimum n'est pas renseigné reste visible : seules les séries explicitement classées au-dessus de la limite sont masquées. Une série classée exactement à la limite reste visible.
+
 ---
 
 ## Tokens API

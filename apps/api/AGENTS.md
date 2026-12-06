@@ -23,7 +23,7 @@ Service HTTP sur le port **7080**. Voir `AGENTS.md` racine pour les conventions 
 | `reading/` | `progress.rs`, `status_match.rs`, `status_pull.rs`, `status_push.rs` |
 | `series/` | `catalog/` (le seul modèle de lecture de `SeriesItem`, ADR 0030), `list`, `create`, `merge`, `update`, `archive`, `favorites`, `ratings`, `recommendations`, `related`, `ongoing`, `new_books`, `helpers` |
 | `reading_lists/` | Listes de lecture |
-| `users/` | `accounts.rs`, `auth.rs`, `tokens.rs`, `genre_restrictions.rs` |
+| `users/` | `accounts.rs`, `auth.rs`, `tokens.rs`, `restrictions.rs` |
 | `libraries.rs`, `search.rs`, `settings.rs`, `stats.rs`, `authors.rs`, `genres.rs`, `responses.rs`, `ai_tagging.rs` | Endpoints transverses |
 | `diagnostics/` | `mod.rs` (`GET /diagnostics` : agrégat versions, services, base, disques, caches, miniatures, jobs, intégrité, bibliothèques) + `database.rs`, `storage.rs`, `jobs.rs`, `integrity.rs`, `runtime.rs`, `probe.rs` (`GET /diagnostics/probe` : intégrations externes + fichiers manquants, **lancé à la demande**). Lecture seule, aucune donnée sensible ; dégrade en 200 avec `database.reachable = false` plutôt qu'en 500. |
 | `tests/` | Tests unitaires + `#[sqlx::test]` (DB temporaire migrée) |
@@ -97,9 +97,20 @@ projette ces colonnes ; ne pas recopier le mapping dans un handler.
 commencées » : les séries éligibles sont celles où l'utilisateur a au moins un tome `read`, et
 seul leur prochain tome `unread` est renvoyé (le plus petit volume, numéros spéciaux ignorés tant
 qu'un tome régulier reste à lire), les séries étant triées par `books.created_at DESC` de ce tome.
-Les séries mises de côté (`series_user_shelves`) et les genres masqués (`user_genre_restrictions`)
-sont exclus. Sans utilisateur, la réponse est vide. Ne pas déplacer cette règle dans `/books` : ce
-sont deux lectures distinctes.
+Les séries mises de côté (`series_user_shelves`) et les séries masquées par les restrictions du
+lecteur (`users::restrictions::visible_series_cond`) sont exclues. Sans utilisateur, la réponse est
+vide. Ne pas déplacer cette règle dans `/books` : ce sont deux lectures distinctes.
+
+### Restrictions lecteur (`users/restrictions.rs`)
+Un lecteur voit une série sauf si elle porte l'un de ses genres bloqués
+(`user_genre_restrictions`) ou si son `series.min_age` dépasse son `users.age_limit`. Cette règle
+unique est écrite une seule fois par `visible_series_cond(user_param)` (fragment SQL paramétré),
+consommée par `series_visible` / `ensure_series_visible` / `ensure_book_visible` **et** par tous les
+filtres de listing (catalogue, recherche, recommandations, séries en cours, nouveautés, listes de
+lecture, `/books`). La constante `BOOKS_SEARCH_SQL` / `SERIES_SEARCH_SQL` (SQL `const`) est
+synchronisée à la main : la tenir à jour avec le helper. `min_age` NULL et `age_limit` NULL ne
+masquent jamais rien. Ne pas réécrire un `NOT EXISTS … user_genre_restrictions` inline : passer par
+le helper, sinon une série masquée dans une liste resterait accessible en direct.
 
 ### Ingestion des releases (`downloads/ingest.rs`, ADR 0031)
 Toute release écrite dans `available_downloads` passe par `store_releases` : liste noire,

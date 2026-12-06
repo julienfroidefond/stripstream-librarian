@@ -772,6 +772,12 @@ const fr = {
   "users.manageRestrictions": "Gérer les restrictions",
   "users.genres": "Genres",
   "users.noGenre": "Aucun genre disponible",
+  "users.ageLimit": "Âge max",
+  "users.manageAge": "Limite d'âge",
+  "users.ageRestriction": "Restriction d'âge",
+  "users.ageLimitHelp": "Âge minimum recommandé le plus élevé que ce lecteur peut consulter. Les séries classées au-dessus sont masquées ; les séries sans âge restent visibles. Laisser vide pour aucune restriction.",
+  "users.ageLimitNone": "Aucune limite",
+  "users.ageLimitInvalid": "Saisissez un nombre entier entre 0 et 100.",
 
   // Settings page
   "settings.title": "Paramètres",

@@ -1427,3 +1427,46 @@ async fn the_per_library_reader_matches_the_cross_library_reader(pool: PgPool) {
     );
     assert!(page.items.iter().all(|item| item.series_id != zeta));
 }
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn list_series_hides_series_above_the_age_limit(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let all_ages = create_series(&pool, library, "All ages").await;
+    let restricted = create_series(&pool, library, "Restricted").await;
+    let unrated = create_series(&pool, library, "Unrated").await;
+    sqlx::query("UPDATE series SET min_age = 18 WHERE id = $1")
+        .bind(restricted)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let reader = create_user(&pool, "kid").await;
+    sqlx::query("UPDATE users SET age_limit = 12 WHERE id = $1")
+        .bind(reader)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let Json(page) = list_series(
+        State(state.clone()),
+        Some(Extension(AuthUser { user_id: reader })),
+        Path(library),
+        series_query(None, None),
+    )
+    .await
+    .unwrap();
+
+    let ids: Vec<Uuid> = page.items.iter().map(|item| item.series_id).collect();
+    assert!(ids.contains(&all_ages));
+    assert!(!ids.contains(&restricted));
+    // No `min_age` means unknown, not adult: the series stays visible.
+    assert!(ids.contains(&unrated));
+    assert_eq!(page.total, 2);
+
+    // The admin (no reader) sees everything.
+    let Json(admin) = list_series(State(state), None, Path(library), series_query(None, None))
+        .await
+        .unwrap();
+    assert_eq!(admin.total, 3);
+}
