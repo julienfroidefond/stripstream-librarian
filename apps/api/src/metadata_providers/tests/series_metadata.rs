@@ -106,6 +106,8 @@ fn min_age_label_parses_digits_and_known_audiences() {
     assert_eq!(parse_min_age_label("12+"), Some(12));
     assert_eq!(parse_min_age_label("16 ans"), Some(16));
     assert_eq!(parse_min_age_label("Tout public"), Some(0));
+    assert_eq!(parse_min_age_label("Tous publics"), Some(0));
+    assert_eq!(parse_min_age_label("TOUS PUBLICS"), Some(0));
     assert_eq!(parse_min_age_label("Ados"), Some(12));
     assert_eq!(parse_min_age_label("Adulte"), Some(18));
     assert_eq!(parse_min_age_label("Mature"), Some(18));

@@ -318,6 +318,7 @@ fn link_dto_serializes_optional_fields() {
     let dto = ExternalMetadataLinkDto {
         id: Uuid::nil(),
         library_id: Uuid::nil(),
+        series_id: Uuid::nil(),
         series_name: "test".to_string(),
         provider: "google_books".to_string(),
         external_id: "ext1".to_string(),

@@ -61,7 +61,7 @@ Voir [Auto-match & Refresh](/metadata/batch-refresh/) pour le détail.
 
 Lors de l'approbation, Stripstream met à jour : description, auteurs, éditeurs, année de début, âge minimum conseillé, nombre total de tomes, statut de publication, genres, couverture. Les champs manquants sont complétés par les providers de secours, sauf les **genres**, qui ne proviennent que du provider principal.
 
-L'**âge minimum conseillé** est une valeur libre en années (0 = tout public). Les providers ne l'exposent que rarement : AniList fournit un simple drapeau « adulte » (converti en 18+), Google Books un `maturityRating` (`MATURE` → 18+), et BDTheque / BDPhile la mention « Public » ou « Âge » de la fiche (parsing des libellés connus). Quand aucun provider ne fournit l'information, la valeur saisie manuellement est conservée.
+L'**âge minimum conseillé** est une valeur libre en années (0 = tout public). Les providers ne l'exposent que rarement : AniList fournit un simple drapeau « adulte » (converti en 18+), Google Books un `maturityRating` (`MATURE` → 18+), et BDTheque la mention « Public » ou « Âge » de la fiche (parsing des libellés connus, y compris « Tous publics »). BDPhile n'expose pas de public sur ses fiches série, et SensCritique, Open Library et Comic Vine ne fournissent aucun âge : une série liée uniquement à ces sources reste sans âge tant qu'il n'est pas saisi manuellement (ou complété par un provider de secours capable de le fournir). Quand aucun provider ne fournit l'information, la valeur saisie manuellement est conservée.
 
 ### Sur les livres de la série
 
