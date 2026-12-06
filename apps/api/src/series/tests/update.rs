@@ -87,6 +87,101 @@ async fn update_series_persists_min_age(pool: sqlx::PgPool) {
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_without_propagation_leaves_books_untouched(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_no_propagation").await;
+    let series_id = create_test_series(&pool, library_id, "Berserk").await;
+
+    let mut book_ids = Vec::new();
+    for (title, volume) in [("Berserk T1", 1), ("Berserk T2", 2)] {
+        let id = sqlx::query_scalar::<_, Uuid>(
+            "INSERT INTO books (id, library_id, title, kind, format, series_id, volume, volume_type, author, language, updated_at) \
+             VALUES (gen_random_uuid(), $1, $2, 'comic', 'cbz', $3, $4, 'regular', 'Old Author', 'fr', NOW() - INTERVAL '1 day') \
+             RETURNING id",
+        )
+        .bind(library_id)
+        .bind(title)
+        .bind(series_id)
+        .bind(volume)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        book_ids.push(id);
+    }
+
+    let before: Vec<(String, chrono::DateTime<chrono::Utc>)> =
+        sqlx::query_as("SELECT author, updated_at FROM books WHERE series_id = $1 ORDER BY volume")
+            .bind(series_id)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+
+    // No `author` / `language` in the body: the series metadata changes, the
+    // books must not be rewritten (no `updated_at` bump, no reordering).
+    let mut body = request(None);
+    body.min_age = Some(16);
+    let response = update_series_by_id(State(state), None, Path(series_id), Json(body))
+        .await
+        .unwrap()
+        .0;
+
+    assert_eq!(response.updated, 0, "no book was rewritten");
+
+    let after: Vec<(String, chrono::DateTime<chrono::Utc>)> =
+        sqlx::query_as("SELECT author, updated_at FROM books WHERE series_id = $1 ORDER BY volume")
+            .bind(series_id)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+
+    assert_eq!(before, after, "books are left exactly as they were");
+
+    let stored: Option<i32> = sqlx::query_scalar("SELECT min_age FROM series WHERE id = $1")
+        .bind(series_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, Some(16), "the series row is still updated");
+    assert_eq!(book_ids.len(), 2);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn update_series_propagates_author_when_requested(pool: sqlx::PgPool) {
+    let state = test_state(pool.clone());
+    let library_id = create_test_library(&pool, "series_propagation").await;
+    let series_id = create_test_series(&pool, library_id, "Berserk").await;
+
+    let book_id = sqlx::query_scalar::<_, Uuid>(
+        "INSERT INTO books (id, library_id, title, kind, format, series_id, volume, volume_type, author, language, updated_at) \
+         VALUES (gen_random_uuid(), $1, 'Berserk T1', 'comic', 'cbz', $2, 1, 'regular', 'Old Author', 'fr', NOW() - INTERVAL '1 day') \
+         RETURNING id",
+    )
+    .bind(library_id)
+    .bind(series_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let mut body = request(None);
+    body.author = Some(Some("Kentaro Miura".to_string()));
+    let response = update_series_by_id(State(state), None, Path(series_id), Json(body))
+        .await
+        .unwrap()
+        .0;
+
+    assert_eq!(response.updated, 1);
+
+    let (author, language): (String, String) =
+        sqlx::query_as("SELECT author, language FROM books WHERE id = $1")
+            .bind(book_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(author, "Kentaro Miura");
+    assert_eq!(language, "fr", "the untouched column keeps its value");
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
 async fn update_series_sanitizes_locked_fields(pool: sqlx::PgPool) {
     let state = test_state(pool.clone());
     let library_id = create_test_library(&pool, "series_locks").await;

@@ -191,11 +191,20 @@ pub async fn get_series_metadata(
     .fetch_optional(&state.pool)
     .await?;
 
-    // Fallback: get book_author/book_language from first book if not on series row
-    let books_row = sqlx::query("SELECT author, language FROM books WHERE series_id = $1 LIMIT 1")
-        .bind(series_id)
-        .fetch_optional(&state.pool)
-        .await?;
+    // Fallback: get book_author/book_language from the first tome when the series
+    // row carries neither. The order must be deterministic (regular volumes
+    // first, then volume number, title, id): an unordered `LIMIT 1` returns
+    // whatever row the planner finds first, so the answer changed after any
+    // `UPDATE books` rewrote the heap order.
+    let books_row = sqlx::query(
+        "SELECT b.author, b.language FROM books b WHERE b.series_id = $1 \
+         ORDER BY CASE WHEN b.volume_type = 'regular' THEN 0 ELSE 1 END, \
+                  b.volume NULLS LAST, b.title, b.id \
+         LIMIT 1",
+    )
+    .bind(series_id)
+    .fetch_optional(&state.pool)
+    .await?;
 
     Ok(Json(SeriesMetadata {
         series_name: series_row
