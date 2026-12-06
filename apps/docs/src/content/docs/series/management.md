@@ -64,7 +64,7 @@ Sur la page détail d'une série, vous pouvez consulter et modifier :
 - **Auteurs** (scénariste, dessinateur…)
 - **Éditeurs**
 - **Année de début**
-- **Âge minimum conseillé** (en années, 0 = tout public). Combiné à la **limite d'âge** d'un lecteur, il masque les séries trop âgées pour lui (voir [Utilisateurs et tokens](/reference/users-tokens/#restriction-par-âge)).
+- **Âge minimum conseillé** (en années, 0 = tout public). Combiné à la **limite d'âge** d'un lecteur, il masque les séries trop âgées pour lui (voir [Utilisateurs et tokens](/reference/users-tokens/#restriction-par-âge)). Une série taguée **🔞 Mature** ne descend jamais sous **16 ans** : une valeur plus basse, ou une valeur vide, est enregistrée à 16. Le tag local prime sur l'audience annoncée par un site tiers (« Ados - Adultes » chez BDTheque, par exemple). 18 ans reste un choix explicite.
 - **Statut** (en cours, terminée, en pause…)
 - **Nombre total de tomes** (utilisé pour calculer les volumes manquants)
 - **Genres**

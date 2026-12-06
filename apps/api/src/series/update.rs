@@ -30,6 +30,9 @@ pub struct UpdateSeriesRequest {
     pub publishers: Vec<String>,
     pub start_year: Option<i32>,
     /// Recommended minimum age in years (0 = all ages), null to clear.
+    ///
+    /// A series tagged `🔞 Mature` never stores less than 16: a lower value (or
+    /// null) is raised to the floor, see `stripstream_core::min_age`.
     pub min_age: Option<i32>,
     pub total_volumes: Option<i32>,
     /// Series status: "ongoing", "ended", "hiatus", "cancelled", or null
@@ -134,6 +137,10 @@ pub async fn update_series(
         .map(|g| g.trim().to_string())
         .filter(|g| !g.is_empty())
         .collect();
+    // A mature series cannot advertise a lower age than its floor, whatever
+    // the form sent (the storage-layer trigger enforces the same invariant for
+    // the paths that do not go through this handler).
+    let min_age = stripstream_core::min_age::enforce(&genres, body.min_age);
     let locked_fields = crate::metadata::sanitize_series_locks(body.locked_fields.as_ref());
 
     // 1. Update books: author/language only if opted-in. Without propagation
@@ -200,7 +207,7 @@ pub async fn update_series(
     .bind(&language_value)
     .bind(&original_name)
     .bind(&genres)
-    .bind(body.min_age)
+    .bind(min_age)
     .execute(&state.pool)
     .await?;
 

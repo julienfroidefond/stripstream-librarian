@@ -63,6 +63,8 @@ Lors de l'approbation, Stripstream met à jour : description, auteurs, éditeurs
 
 L'**âge minimum conseillé** est une valeur libre en années (0 = tout public). Les providers ne l'exposent que rarement : AniList fournit un simple drapeau « adulte » (converti en 18+), Google Books un `maturityRating` (`MATURE` → 18+), et BDTheque la mention « Public » ou « Âge » de la fiche (parsing des libellés connus, y compris « Tous publics »). BDPhile n'expose pas de public sur ses fiches série, et SensCritique, Open Library et Comic Vine ne fournissent aucun âge : une série liée uniquement à ces sources reste sans âge tant qu'il n'est pas saisi manuellement (ou complété par un provider de secours capable de le fournir). Quand aucun provider ne fournit l'information, la valeur saisie manuellement est conservée.
 
+L'audience d'un provider ne peut pas descendre sous le plancher du tag local : une série taguée **🔞 Mature** garde un âge minimum d'au moins **16 ans**. BDTheque classe par exemple la plupart des mangas adultes en « Ados - Adultes » (lu comme 12 ans) ; le tag `🔞 Mature` ramène la valeur à 16, quelle que soit la source.
+
 ### Sur les livres de la série
 
 Pour chaque tome de la série, Stripstream met à jour : résumé, ISBN, date de publication, langue, auteurs.

@@ -679,6 +679,23 @@ pub(crate) async fn apply_series(
         .fetch_optional(pool)
         .await?;
 
+    // The row keeps its own genres (`SeedTextArray`): the taxonomy floor is
+    // computed on those, or on the provider seed when the series has none yet.
+    // Applying it here keeps the sync report truthful; the storage trigger
+    // enforces the same floor for the other writers.
+    let local_genres: Vec<String> = existing
+        .as_ref()
+        .map(|row| row.get("genres"))
+        .unwrap_or_default();
+    let effective_genres = if local_genres.is_empty() {
+        &fields.genres
+    } else {
+        &local_genres
+    };
+    let existing_min_age: Option<i32> = existing.as_ref().and_then(|row| row.get("min_age"));
+    fields.min_age =
+        stripstream_core::min_age::enforce(effective_genres, fields.min_age.or(existing_min_age));
+
     let locked = existing
         .as_ref()
         .map(|row| row.get::<Value, _>("locked_fields"))

@@ -293,6 +293,15 @@ name)` to resolve a name. Callers pass **raw names** and get series rows back �
 `LOWER(name)` or a new `norm_text` join. Set-based joins that already use `norm_text` stay as-is;
 any new lookup must go through this module.
 
+### Mature Age Floor (`crates/core/src/min_age.rs`, ADR 0040)
+
+A series tagged `🔞 Mature` never stores a `min_age` below 16 (or `NULL`): `min_age::enforce(genres,
+min_age)` raises and fills it, and migration 0147's `series_mature_min_age_floor` trigger applies
+the same floor to every write (metadata sync, genre assignment, rename/merge, metadata clear). The
+local tag outranks a provider audience — BDTheque labels adult manga "Ados - Adultes", parsed as
+12. Never write `series.min_age` outside those two places; 18 stays an explicit manual choice and
+removing the tag releases the floor.
+
 ### Metadata Providers
 
 `available_providers()`: `google_books`, `open_library`, `comicvine`, `anilist`, `bdtheque`,

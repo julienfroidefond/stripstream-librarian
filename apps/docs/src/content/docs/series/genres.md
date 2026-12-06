@@ -55,3 +55,13 @@ Les genres locaux sont la source de vérité : un rafraîchissement ne les écra
 
 `GET /genres/browse` accepte `genres`, `exclude` et `library_ids` répétables, `untagged=true`, `q`, `page` (1 000 000 max, 400 au-delà) et `limit` (100 par défaut, 500 max) ; il renvoie `{ items, total, page, limit, facets: { genres, untagged, total } }`, les facettes ne dépendant que de `library_ids`. `GET /genres` et `GET /genres/untagged-series` acceptent le paramètre `library_id` (UUID) pour filtrer à une bibliothèque donnée. `GET /genres/untagged-series`, `GET /series` et `GET /libraries/{library_id}/series` acceptent aussi `q` pour filtrer par nom de série (recherche partielle, insensible à la casse et aux accents).
 :::
+
+## Le tag `🔞 Mature` impose un âge minimum
+
+`🔞 Mature` signale une œuvre à la violence, au sexe ou au nihilisme explicites. Une série qui porte ce tag ne peut pas annoncer un âge minimum inférieur à **16 ans** :
+
+- assigner le tag (ou renommer un genre vers `🔞 Mature`) relève immédiatement l'âge à 16 ;
+- retirer le tag libère le plancher, la valeur redevient libre ;
+- 18 ans reste possible en édition manuelle, aucune valeur n'est abaissée sans le tag.
+
+Le plancher s'applique aussi aux séries dont l'âge est vide : « mature, âge inconnu » est un contenu adulte, pas un contenu neutre. Le tag local prime sur l'audience d'un provider : BDTheque classe la plupart des mangas adultes en « Ados - Adultes » (12 ans), et un rafraîchissement ne peut pas redescendre la série sous 16.
