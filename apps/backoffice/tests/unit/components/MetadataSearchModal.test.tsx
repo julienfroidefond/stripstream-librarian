@@ -8,6 +8,7 @@ function makeLink(overrides: Partial<ExternalMetadataLinkDto> = {}): ExternalMet
   return {
     id: "link-1",
     library_id: "lib-1",
+    series_id: "series-1",
     series_name: "Series",
     provider: "bdtheque",
     external_id: "ext-1",

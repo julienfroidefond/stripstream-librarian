@@ -101,6 +101,8 @@ pub struct ExternalMetadataLinkDto {
     pub id: Uuid,
     #[schema(value_type = String)]
     pub library_id: Uuid,
+    #[schema(value_type = String)]
+    pub series_id: Uuid,
     pub series_name: String,
     pub provider: String,
     pub external_id: String,
@@ -709,6 +711,7 @@ fn row_to_link_dto(row: &sqlx::postgres::PgRow) -> ExternalMetadataLinkDto {
     ExternalMetadataLinkDto {
         id: row.get("id"),
         library_id: row.get("library_id"),
+        series_id: row.get("series_id"),
         series_name: row.get("series_name"),
         provider: row.get("provider"),
         external_id: row.get("external_id"),

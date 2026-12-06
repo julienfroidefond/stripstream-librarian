@@ -103,6 +103,7 @@ const approvedLink = {
   id: "link-1",
   library_id: "lib-1",
   series_name: "Series",
+  series_id: "series-1",
   provider: "comicvine",
   external_id: "4050-1",
   external_url: "https://comicvine.example/series",

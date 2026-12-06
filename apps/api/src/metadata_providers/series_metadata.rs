@@ -123,7 +123,11 @@ pub(crate) fn parse_min_age_label(label: &str) -> Option<i32> {
         return digits.parse().ok().filter(|age| *age <= 100);
     }
 
-    if normalized.contains("tout public") || normalized.contains("jeunesse") {
+    // BDTheque spells it "Tous publics" (plural), other sites "Tout public".
+    if normalized.contains("tout public")
+        || normalized.contains("tous public")
+        || normalized.contains("jeunesse")
+    {
         Some(0)
     } else if normalized.contains("ado") {
         Some(12)

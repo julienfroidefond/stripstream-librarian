@@ -41,6 +41,7 @@ export type SeriesCandidateDto = {
 export type ExternalMetadataLinkDto = {
   id: string;
   library_id: string;
+  series_id: string;
   series_name: string;
   provider: string;
   external_id: string;
