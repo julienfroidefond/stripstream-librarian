@@ -41,6 +41,9 @@ pub struct UpdateSeriesRequest {
 
 #[derive(Serialize, ToSchema)]
 pub struct UpdateSeriesResponse {
+    /// Number of books rewritten by the `author` / `language` propagation.
+    /// `0` when the request did not ask for propagation: the series row is
+    /// still updated, the books are left untouched.
     pub updated: u64,
 }
 
@@ -133,13 +136,16 @@ pub async fn update_series(
         .collect();
     let locked_fields = crate::metadata::sanitize_series_locks(body.locked_fields.as_ref());
 
-    // 1. Update books: author/language only if opted-in
+    // 1. Update books: author/language only if opted-in. Without propagation
+    // the statement must not run at all: it would rewrite every book row (and
+    // bump `updated_at`), which reshuffles physical order for no reason.
     let result = sqlx::query(
         "UPDATE books \
          SET author = CASE WHEN $2 THEN $3 ELSE author END, \
              language = CASE WHEN $4 THEN $5 ELSE language END, \
              updated_at = NOW() \
-         WHERE series_id = $1",
+         WHERE series_id = $1 \
+           AND ($2 OR $4)",
     )
     .bind(series_id)
     .bind(apply_author)
