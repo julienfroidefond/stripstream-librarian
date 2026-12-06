@@ -23,3 +23,11 @@ export function paramInt(params: RawSearchParams, key: string, defaultValue: num
 export function paramBool(params: RawSearchParams, key: string): boolean {
   return params[key] === "true";
 }
+
+/** Extract an optional numeric param, returning undefined if missing or not parseable. */
+export function paramOptionalInt(params: RawSearchParams, key: string): number | undefined {
+  const v = params[key];
+  if (typeof v !== "string" || v === "") return undefined;
+  const n = parseInt(v, 10);
+  return Number.isNaN(n) ? undefined : n;
+}

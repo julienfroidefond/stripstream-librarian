@@ -6,6 +6,7 @@ use super::{
 };
 use crate::error::ApiError;
 use crate::series::ListAllSeriesQuery;
+use crate::users::restrictions::MAX_SERIES_MIN_AGE;
 
 impl SeriesRequest {
     /// Translate the `/series` query DTO into a typed catalogue read.
@@ -63,6 +64,7 @@ impl SeriesRequest {
                     .map(parse_volume_type)
                     .transpose()?,
                 rating: RatingFilter::parse(query.rated_only.as_deref())?,
+                max_age: parse_max_age(query.max_age)?,
             },
             sort: SeriesSort::parse(query.sort.as_deref())?,
             page: query.page.unwrap_or(1).max(1),
@@ -150,6 +152,18 @@ fn parse_volume_type(value: &str) -> Result<VolumeType, ApiError> {
     })
 }
 
+/// The age ceiling must stay inside the `series_min_age_range` domain, so a
+/// value no series can carry is rejected instead of silently matching nothing.
+fn parse_max_age(value: Option<i32>) -> Result<Option<i32>, ApiError> {
+    match value {
+        None => Ok(None),
+        Some(age) if (0..=MAX_SERIES_MIN_AGE).contains(&age) => Ok(Some(age)),
+        Some(age) => Err(ApiError::bad_request(format!(
+            "invalid max_age '{age}': expected an integer between 0 and {MAX_SERIES_MIN_AGE}"
+        ))),
+    }
+}
+
 fn parse_flag(raw: Option<&str>, name: &str) -> Result<bool, ApiError> {
     match raw {
         None | Some("false") | Some("0") => Ok(false),
@@ -195,6 +209,7 @@ mod tests {
             genre: None,
             volume_type: None,
             rated_only: None,
+            max_age: None,
         }
     }
 
@@ -314,6 +329,35 @@ mod tests {
 
         assert_eq!(unshelved.filters.shelved, Some(false));
         assert_eq!(any.filters.shelved, None);
+    }
+
+    #[test]
+    fn parses_an_age_ceiling() {
+        let request = SeriesRequest::from_list_all(
+            ListAllSeriesQuery {
+                max_age: Some(12),
+                ..dto()
+            },
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(request.filters.max_age, Some(12));
+    }
+
+    #[test]
+    fn rejects_an_age_ceiling_outside_the_schema_range() {
+        let error = SeriesRequest::from_list_all(
+            ListAllSeriesQuery {
+                max_age: Some(101),
+                ..dto()
+            },
+            None,
+        )
+        .unwrap_err();
+
+        assert_eq!(error.status, axum::http::StatusCode::BAD_REQUEST);
+        assert!(error.message.contains("invalid max_age '101'"));
     }
 
     #[test]

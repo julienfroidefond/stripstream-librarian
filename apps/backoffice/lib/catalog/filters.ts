@@ -66,6 +66,18 @@ export function metadataOptions(
   ];
 }
 
+/** Age ceilings: a series matches when its recommended minimum age is at most the picked value. */
+export function ageOptions(t: TranslateFunction): FilterOption[] {
+  return [
+    { value: "", label: t("common.all") },
+    { value: "0", label: t("series.allAges") },
+    ...[6, 12, 16, 18].map((age) => ({
+      value: String(age),
+      label: t("series.ageUpTo", { age }),
+    })),
+  ];
+}
+
 export type CatalogSortKind = "books" | "librarySeries" | "series";
 
 /** Title / latest for every page; series add release date, the global list community score. */

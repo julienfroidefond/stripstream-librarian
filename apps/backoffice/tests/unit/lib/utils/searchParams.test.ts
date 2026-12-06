@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paramBool, paramInt, paramString, paramStringOr } from "@/lib/utils/searchParams";
+import { paramBool, paramInt, paramOptionalInt, paramString, paramStringOr } from "@/lib/utils/searchParams";
 
 describe("paramString", () => {
   it("returns a non-empty string value", () => {
@@ -46,6 +46,20 @@ describe("paramInt", () => {
     expect(paramInt({ page: "abc" }, "page", 1)).toBe(1);
     expect(paramInt({ page: "" }, "page", 1)).toBe(1);
     expect(paramInt({ page: ["1", "2"] }, "page", 1)).toBe(1);
+  });
+});
+
+describe("paramOptionalInt", () => {
+  it("parses an integer", () => {
+    expect(paramOptionalInt({ max_age: "12" }, "max_age")).toBe(12);
+    expect(paramOptionalInt({ max_age: "0" }, "max_age")).toBe(0);
+  });
+
+  it("is undefined for a missing, empty or unparseable value", () => {
+    expect(paramOptionalInt({}, "max_age")).toBeUndefined();
+    expect(paramOptionalInt({ max_age: "" }, "max_age")).toBeUndefined();
+    expect(paramOptionalInt({ max_age: "abc" }, "max_age")).toBeUndefined();
+    expect(paramOptionalInt({ max_age: ["12"] }, "max_age")).toBeUndefined();
   });
 });
 

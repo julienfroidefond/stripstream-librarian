@@ -13,7 +13,7 @@ use crate::{error::ApiError, state::AppState};
 
 /// Highest `series.min_age` the schema allows (see migration `0145`). A reader
 /// without an `age_limit` therefore sees every classification.
-const MAX_SERIES_MIN_AGE: i32 = 100;
+pub(crate) const MAX_SERIES_MIN_AGE: i32 = 100;
 
 /// SQL predicate hiding the series aliased `s` from the reader bound at
 /// `user_param` (a `$n` placeholder): a series carrying one of the reader's

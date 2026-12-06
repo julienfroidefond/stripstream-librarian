@@ -307,6 +307,13 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
         RatingFilter::Unrated => "AND sur.rating IS NULL",
     };
 
+    // A ceiling on the recommended age: an unrated series is unknown, not
+    // all-ages, so it never matches (the `no_min_age` gap lists those).
+    let max_age_cond = filters.max_age.map_or_else(String::new, |age| {
+        let param = binder.push(Param::Int(i64::from(age)));
+        format!("AND s.min_age <= {param}")
+    });
+
     let restriction_cond = visible_series_cond(&user_param);
 
     // A scope that borrows a set (favourites, ongoing) expresses its
@@ -402,6 +409,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
               {genre_cond}
               {volume_type_cond}
               {rating_cond}
+              {max_age_cond}
               AND {restriction_cond}
               {scope_cond}
         ),
@@ -456,6 +464,7 @@ mod tests {
                 genre: Some("Fantasy".to_string()),
                 volume_type: Some(VolumeType::Oneshot),
                 rating: RatingFilter::Unrated,
+                max_age: Some(12),
             },
             sort: SeriesSort::CommunityScore,
             page: 2,

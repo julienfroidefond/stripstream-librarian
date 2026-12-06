@@ -211,6 +211,9 @@ pub struct SeriesFilters {
     pub genre: Option<String>,
     pub volume_type: Option<VolumeType>,
     pub rating: RatingFilter,
+    /// Highest `series.min_age` a series may carry to match (inclusive).
+    /// Series without a minimum age never match.
+    pub max_age: Option<i32>,
 }
 
 /// A fully typed catalogue read.
