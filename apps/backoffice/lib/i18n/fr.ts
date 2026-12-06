@@ -238,6 +238,8 @@ const fr = {
   "series.title": "Séries",
   "series.minAge": "Âge minimum conseillé",
   "series.allAges": "Tout public",
+  "series.age": "Âge",
+  "series.ageUpTo": "Jusqu'à {{age}} ans",
   "series.searchPlaceholder": "Rechercher par nom de série...",
   "series.reading": "Lecture",
   "series.missing": "Manquant",

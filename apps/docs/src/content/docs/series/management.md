@@ -101,12 +101,16 @@ Sur la page **Séries**, plusieurs filtres sont disponibles :
 
 **Wishlist / bibliothèque** — les séries **sans livres** constituent votre wishlist (séries ajoutées depuis la découverte, pas encore téléchargées). Le filtre vous permet de basculer entre wishlist, séries possédées, ou tout afficher.
 
+**Par âge** — n'affiche que les séries dont l'**âge minimum conseillé** ne dépasse pas la valeur choisie (« Tout public », « Jusqu'à 6 ans », « Jusqu'à 12 ans », « Jusqu'à 16 ans », « Jusqu'à 18 ans »). Les séries sans âge renseigné ne sont **jamais** retournées par ce filtre : utilisez le filtre de métadonnées manquantes (`gap=no_min_age`) pour les lister.
+
 :::note[Détails techniques]
 `GET /series` et `GET /libraries/{library_id}/series` sont le même lecteur : mêmes filtres (`q`,
 `reading_status`, `series_status`, `has_missing`, `metadata_provider`, `gap`, `author`, `has_books`,
-`no_books`, `shelved`, `genre`, `volume_type`, `rated_only`) et mêmes tris (`title` par défaut,
-`latest`, `release_date`, `community_score`). Une valeur inconnue de tri ou de filtre renvoie `400`
-avec la liste des valeurs acceptées.
+`no_books`, `shelved`, `genre`, `volume_type`, `rated_only`, `max_age`) et mêmes tris (`title` par
+défaut, `latest`, `release_date`, `community_score`). `max_age` est un entier `0..100` (inclus) :
+la requête teste `series.min_age <= max_age`, une série sans âge ne correspond jamais. Une valeur
+inconnue de tri ou de filtre, ou un `max_age` hors bornes, renvoie `400` avec la liste des valeurs
+acceptées.
 :::
 
 ---

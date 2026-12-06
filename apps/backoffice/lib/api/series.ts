@@ -103,6 +103,8 @@ export type CatalogQuery = {
   /** Reader rating filter; maps to `rated_only`. */
   rating?: CatalogRating;
   gap?: string;
+  /** Age ceiling; maps to `max_age` (series without a minimum age never match). */
+  maxAge?: number;
   page?: number;
   limit?: number;
 };
@@ -123,6 +125,7 @@ export function catalogQueryParams(query: CatalogQuery): URLSearchParams {
   if (query.rating === "rated") params.set("rated_only", "true");
   if (query.rating === "unrated") params.set("rated_only", "unrated");
   if (query.gap) params.set("gap", query.gap);
+  if (query.maxAge != null) params.set("max_age", query.maxAge.toString());
   params.set("page", (query.page ?? 1).toString());
   params.set("limit", (query.limit ?? 50).toString());
 

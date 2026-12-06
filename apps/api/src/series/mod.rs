@@ -173,6 +173,10 @@ pub struct ListAllSeriesQuery {
     /// Only return series rated by the current user: "true"
     #[schema(value_type = Option<String>, example = "true")]
     pub rated_only: Option<String>,
+    /// Only return series whose recommended minimum age (`series.min_age`) is at most this value (0-100).
+    /// Series without a minimum age are excluded; use `gap=no_min_age` to list them.
+    #[schema(value_type = Option<i32>, example = 12)]
+    pub max_age: Option<i32>,
 }
 
 #[derive(Deserialize, ToSchema)]

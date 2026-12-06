@@ -4,12 +4,12 @@ import { cookies } from "next/headers";
 import { ReadingListCard } from "@/app/components/ReadingListCard";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { getActiveUser } from "@/lib/auth/activeUser";
-import { paramString, paramStringOr, paramInt, paramBool } from "@/lib/utils/searchParams";
+import { paramString, paramStringOr, paramInt, paramBool, paramOptionalInt } from "@/lib/utils/searchParams";
 import { SeriesGrid, SeriesList } from "@/app/components/SeriesGrid";
 import { ViewModeToggle } from "@/app/components/ViewModeToggle";
 import { EmptyState } from "@/app/components/BookCard";
 import { LiveSearchForm, type LiveSearchField } from "@/app/components/LiveSearchForm";
-import { hasActiveFilters, libraryOptions, metadataOptions, missingBooksOptions, readingStatusOptions, seriesStatusLabels, seriesStatusOptions, sortOptions } from "@/lib/catalog/filters";
+import { hasActiveFilters, ageOptions, libraryOptions, metadataOptions, missingBooksOptions, readingStatusOptions, seriesStatusLabels, seriesStatusOptions, sortOptions } from "@/lib/catalog/filters";
 import { RefreshButton } from "@/app/components/RefreshButton";
 import { Card, CardContent, OffsetPagination } from "@/app/components/ui";
 import Image from "next/image";
@@ -44,6 +44,7 @@ export default async function SeriesPage({
   const volumeTypeFilter = paramString(sp, "volume_type"); // "regular" | "oneshot" | "hs" | "integral" | ""
   const metadataProvider = paramString(sp, "metadata_provider");
   const ratedOnly = paramString(sp, "rated_only"); // "" | "true" | "unrated"
+  const maxAge = paramOptionalInt(sp, "max_age");
   const groupBy = paramString(sp, "group_by"); // "reading_list" | ""
   const view = paramString(sp, "view");
   const page = paramInt(sp, "page", 1);
@@ -65,6 +66,7 @@ export default async function SeriesPage({
     shelf,
     volumeType,
     rating: hasActiveUser ? rating : undefined,
+    maxAge,
     page,
     limit,
   };
@@ -119,6 +121,7 @@ export default async function SeriesPage({
     books_filter: catalogQuery.shelf || "",
     volume_type: catalogQuery.volumeType || "",
     metadata_provider: catalogQuery.metadataProvider || "",
+    max_age: catalogQuery.maxAge?.toString() ?? "",
     sort: catalogQuery.sort || "",
     ...(hasActiveUser ? { rated_only: catalogQuery.rating === "rated" ? "true" : catalogQuery.rating || "" } : {}),
   };
@@ -131,6 +134,7 @@ export default async function SeriesPage({
     { name: "books_filter", type: "select", label: t("series.wishlist"), options: wishlistOptions },
     { name: "volume_type", type: "select", label: t("series.volumeType"), options: volumeTypeOptions },
     { name: "metadata_provider", type: "select", label: t("series.metadata"), options: metadataOptions(t, metadataProviders) },
+    { name: "max_age", type: "select", label: t("series.age"), options: ageOptions(t) },
     { name: "sort", type: "select", label: t("books.sort"), options: sortOptions(t, "series") },
     ...(hasActiveUser ? [{ name: "rated_only", type: "select" as const, label: t("series.myRatings"), options: [{ value: "", label: t("common.all") }, { value: "true", label: t("series.ratedOnly") }, { value: "unrated", label: t("series.unratedOnly") }] }] : []),
   ];

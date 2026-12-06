@@ -6,12 +6,12 @@ import { SeriesGrid, SeriesList } from "@/app/components/SeriesGrid";
 import { ViewModeToggle } from "@/app/components/ViewModeToggle";
 import { EmptyState } from "@/app/components/BookCard";
 import { LiveSearchForm, type LiveSearchField } from "@/app/components/LiveSearchForm";
-import { hasActiveFilters, metadataOptions, missingBooksOptions, readingStatusOptions, seriesStatusLabels, seriesStatusOptions, sortOptions } from "@/lib/catalog/filters";
+import { hasActiveFilters, ageOptions, metadataOptions, missingBooksOptions, readingStatusOptions, seriesStatusLabels, seriesStatusOptions, sortOptions } from "@/lib/catalog/filters";
 import { notFound } from "next/navigation";
 import { LibrarySubPageHeader } from "@/app/components/LibrarySubPageHeader";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { getActiveUser } from "@/lib/auth/activeUser";
-import { paramString, paramInt, paramBool } from "@/lib/utils/searchParams";
+import { paramString, paramInt, paramBool, paramOptionalInt } from "@/lib/utils/searchParams";
 import { parseViewMode, VIEW_MODE_COOKIE } from "@/lib/catalog/viewMode";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +38,7 @@ export default async function LibrarySeriesPage({
     seriesStatus: paramString(sp, "series_status"),
     hasMissing: paramBool(sp, "has_missing"),
     metadataProvider: paramString(sp, "metadata_provider"),
+    maxAge: paramOptionalInt(sp, "max_age"),
     page,
     limit,
   };
@@ -65,6 +66,7 @@ export default async function LibrarySeriesPage({
     series_status: catalogQuery.seriesStatus || "",
     has_missing: catalogQuery.hasMissing ? "true" : "",
     metadata_provider: catalogQuery.metadataProvider || "",
+    max_age: catalogQuery.maxAge?.toString() ?? "",
     sort: catalogQuery.sort || "",
   };
   const filterFields: LiveSearchField[] = [
@@ -72,6 +74,7 @@ export default async function LibrarySeriesPage({
     { name: "series_status", type: "select", label: t("editSeries.status"), options: seriesStatusOptions(t, dbStatuses) },
     { name: "has_missing", type: "select", label: t("series.missing"), options: missingBooksOptions(t) },
     { name: "metadata_provider", type: "select", label: t("series.metadata"), options: metadataOptions(t, metadataProviders) },
+    { name: "max_age", type: "select", label: t("series.age"), options: ageOptions(t) },
     { name: "sort", type: "select", label: t("books.sort"), options: sortOptions(t, "librarySeries") },
   ];
   const hasFilters = hasActiveFilters(filterValues, filterFields);

@@ -199,6 +199,7 @@ fn series_gap_query(library_id: Option<Uuid>, gap: &str) -> Query<ListAllSeriesQ
         genre: None,
         volume_type: None,
         rated_only: None,
+        max_age: None,
     })
 }
 

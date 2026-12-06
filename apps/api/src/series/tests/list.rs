@@ -149,6 +149,7 @@ fn all_query(page: Option<i64>, limit: Option<i64>) -> Query<ListAllSeriesQuery>
         genre: None,
         volume_type: None,
         rated_only: None,
+        max_age: None,
     })
 }
 
@@ -1228,6 +1229,44 @@ async fn list_all_series_filters_by_user_rating(pool: PgPool) {
     assert_eq!(unrated_page.total, 1);
     assert_eq!(unrated_page.items[0].series_id, unrated);
     assert_eq!(unrated_page.items[0].user_rating, None);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn list_all_series_filters_by_max_age(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let all_ages = create_series(&pool, library, "All ages").await;
+    let twelve = create_series(&pool, library, "Twelve").await;
+    let adult = create_series(&pool, library, "Adult").await;
+    let unrated = create_series(&pool, library, "No age").await;
+    for (series, age) in [(all_ages, 0), (twelve, 12), (adult, 18)] {
+        sqlx::query("UPDATE series SET min_age = $2 WHERE id = $1")
+            .bind(series)
+            .bind(age)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let Json(page) = list_all_series(
+        State(state),
+        None,
+        Query(ListAllSeriesQuery {
+            max_age: Some(12),
+            ..all_query(None, None).0
+        }),
+    )
+    .await
+    .unwrap();
+
+    // A series without a minimum age is unknown, not all-ages: a ceiling never
+    // matches it (the `no_min_age` gap lists those).
+    assert_eq!(page.total, 2);
+    let ids: Vec<Uuid> = page.items.iter().map(|item| item.series_id).collect();
+    assert!(ids.contains(&all_ages));
+    assert!(ids.contains(&twelve));
+    assert!(!ids.contains(&adult));
+    assert!(!ids.contains(&unrated));
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]

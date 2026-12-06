@@ -21,13 +21,18 @@ describe("catalogQueryParams", () => {
       volumeType: "regular",
       rating: "rated",
       gap: "no_description",
+      maxAge: 12,
       page: 2,
       limit: 48,
     };
 
     expect(catalogQueryParams(query).toString()).toBe(
-      "library_id=lib-1&q=Urasawa+%26+Naoki&reading_status=unread%2Creading&sort=latest&series_status=ongoing&has_missing=true&metadata_provider=google_books&author=Naoki+Urasawa&no_books=true&volume_type=regular&rated_only=true&gap=no_description&page=2&limit=48"
+      "library_id=lib-1&q=Urasawa+%26+Naoki&reading_status=unread%2Creading&sort=latest&series_status=ongoing&has_missing=true&metadata_provider=google_books&author=Naoki+Urasawa&no_books=true&volume_type=regular&rated_only=true&gap=no_description&max_age=12&page=2&limit=48"
     );
+  });
+
+  it("keeps an age ceiling of zero", () => {
+    expect(catalogQueryParams({ maxAge: 0 }).toString()).toBe("max_age=0&page=1&limit=50");
   });
 
   it("maps the in-library shelf to has_books", () => {

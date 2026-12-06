@@ -240,6 +240,8 @@ const en: Record<TranslationKey, string> = {
   "series.title": "Series",
   "series.minAge": "Recommended minimum age",
   "series.allAges": "All ages",
+  "series.age": "Age",
+  "series.ageUpTo": "Up to {{age}} years",
   "series.searchPlaceholder": "Search by series name...",
   "series.reading": "Reading",
   "series.missing": "Missing",

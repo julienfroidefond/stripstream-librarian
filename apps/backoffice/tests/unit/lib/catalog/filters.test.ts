@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ageOptions,
   hasActiveFilters,
   libraryOptions,
   metadataOptions,
@@ -55,6 +56,17 @@ describe("catalog filter options", () => {
     ]);
     expect(values(readingStatusOptions(t))).toEqual(["", "unread", "reading", "read"]);
     expect(values(missingBooksOptions(t))).toEqual(["", "true"]);
+  });
+
+  it("builds the age ceiling options, all ages first", () => {
+    expect(ageOptions(t)).toEqual([
+      { value: "", label: "common.all" },
+      { value: "0", label: "series.allAges" },
+      { value: "6", label: "series.ageUpTo" },
+      { value: "12", label: "series.ageUpTo" },
+      { value: "16", label: "series.ageUpTo" },
+      { value: "18", label: "series.ageUpTo" },
+    ]);
   });
 });
 
