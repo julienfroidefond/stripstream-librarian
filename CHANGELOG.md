@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.201 — 2026-12-06
+
+### Corrections
+
+- **series** — keep a 16-year floor on mature series ([#352](https://github.com/julienfroidefond/stripstream-librarian/pull/352))
+
 ## v3.32.200 — 2026-12-06
 
 ### Corrections
