@@ -3,7 +3,15 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { getBookCoverUrl, type BookDto, type SeriesDto } from "@/lib/api";
+import type { TranslationKey } from "@/lib/i18n/fr";
 import type { TranslateFunction } from "@/lib/i18n/dictionaries";
+import {
+  defaultVisibleColumns,
+  metadataColumns,
+  parseVisibleColumns,
+  type MetadataTableKind,
+} from "@/lib/metadata/columns";
+import { formatBytes, formatDateTime } from "@/lib/utils/format";
 import { Badge, Icon } from "@/app/components/ui";
 
 const HEAD_CELL =
@@ -18,12 +26,25 @@ const SERIES_STATUS_CLASSES: Record<string, string> = {
   cancelled: "bg-error text-error-foreground",
 };
 
-interface TableColumn {
+const READING_STATUS_KEYS: Record<string, TranslationKey> = {
+  unread: "status.unread",
+  reading: "status.reading",
+  read: "status.read",
+};
+
+const VOLUME_TYPE_KEYS: Record<string, TranslationKey> = {
+  regular: "volumeType.regular",
+  hs: "volumeType.hs",
+  oneshot: "volumeType.oneshot",
+  integral: "volumeType.integral",
+};
+
+interface ResolvedColumn {
   key: string;
   label: string;
 }
 
-function TableShell({ columns, children }: { columns: TableColumn[]; children: ReactNode }) {
+function TableShell({ columns, children }: { columns: ResolvedColumn[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] text-sm">
@@ -108,123 +129,173 @@ function SeriesCoverCell({ series, t }: { series: SeriesDto; t: TranslateFunctio
   );
 }
 
+/** Columns to render: unknown keys dropped, required columns restored. */
+function resolveColumns(
+  kind: MetadataTableKind,
+  visibleColumns: string[] | undefined,
+  t: TranslateFunction
+): ResolvedColumn[] {
+  const keys = parseVisibleColumns(kind, visibleColumns ? visibleColumns.join(",") : undefined);
+  const selected = new Set(keys);
+  return metadataColumns(kind)
+    .filter((column) => selected.has(column.key))
+    .map((column) => ({ key: column.key, label: t(column.labelKey) }));
+}
+
+interface SeriesCellContext {
+  t: TranslateFunction;
+  knownStatuses: Record<string, string>;
+  libraryNames: Record<string, string>;
+}
+
+const SERIES_CELLS: Record<string, (series: SeriesDto, ctx: SeriesCellContext) => ReactNode> = {
+  cover: (series, { t }) => <SeriesCoverCell series={series} t={t} />,
+  name: (series, { t }) => (
+    <Link
+      href={`/series/${series.series_id}`}
+      className="font-medium text-foreground transition-colors hover:text-primary"
+    >
+      {series.name === "unclassified" ? t("books.unclassified") : series.name}
+    </Link>
+  ),
+  library: (series, { libraryNames }) => libraryNames[series.library_id] || <Empty />,
+  provider: (series) =>
+    series.metadata_provider ? <Badge variant="muted">{series.metadata_provider}</Badge> : <Empty />,
+  status: (series, { knownStatuses }) => (
+    <SeriesStatusCell status={series.series_status} knownStatuses={knownStatuses} />
+  ),
+  year: (series) => series.start_year ?? <Empty />,
+  age: (series, { t }) =>
+    series.min_age == null
+      ? <Empty />
+      : series.min_age === 0
+        ? t("metadata.age.allAges")
+        : `${series.min_age}+`,
+  genres: (series) => <GenresCell genres={series.genres} />,
+  volumes: (series) => series.book_count,
+  read: (series) => series.books_read_count,
+  missing: (series) =>
+    series.missing_count != null && series.missing_count > 0 ? (
+      <Badge variant="warning">{series.missing_count}</Badge>
+    ) : (
+      <Empty />
+    ),
+  rating: (series) => <RatingCell userRating={series.user_rating} communityScore={series.community_score} />,
+};
+
 interface MetadataSeriesTableProps {
   series: SeriesDto[];
   t: TranslateFunction;
   knownStatuses: Record<string, string>;
+  /** Library id → name; the library column is empty without it. */
+  libraryNames?: Record<string, string>;
+  /** Visible column keys; defaults to the full default selection. */
+  visibleColumns?: string[];
 }
 
-export function MetadataSeriesTable({ series, t, knownStatuses }: MetadataSeriesTableProps) {
-  const columns: TableColumn[] = [
-    { key: "cover", label: t("metadata.table.cover") },
-    { key: "name", label: t("metadata.table.name") },
-    { key: "provider", label: t("metadata.table.provider") },
-    { key: "status", label: t("metadata.table.status") },
-    { key: "year", label: t("metadata.table.year") },
-    { key: "genres", label: t("metadata.table.genres") },
-    { key: "volumes", label: t("metadata.table.volumes") },
-    { key: "missing", label: t("metadata.table.missing") },
-    { key: "rating", label: t("metadata.table.rating") },
-  ];
+export function MetadataSeriesTable({
+  series,
+  t,
+  knownStatuses,
+  libraryNames = {},
+  visibleColumns,
+}: MetadataSeriesTableProps) {
+  const columns = resolveColumns("series", visibleColumns ?? defaultVisibleColumns("series"), t);
+  const ctx: SeriesCellContext = { t, knownStatuses, libraryNames };
 
   return (
     <TableShell columns={columns}>
       {series.map((s) => (
         <tr key={`${s.library_id}-${s.series_id}`} className="transition-colors hover:bg-accent/50">
-          <td className={BODY_CELL}>
-            <SeriesCoverCell series={s} t={t} />
-          </td>
-          <td className={BODY_CELL}>
-            <Link
-              href={`/series/${s.series_id}`}
-              className="font-medium text-foreground transition-colors hover:text-primary"
-            >
-              {s.name === "unclassified" ? t("books.unclassified") : s.name}
-            </Link>
-          </td>
-          <td className={BODY_CELL}>
-            {s.metadata_provider ? <Badge variant="muted">{s.metadata_provider}</Badge> : <Empty />}
-          </td>
-          <td className={BODY_CELL}>
-            <SeriesStatusCell status={s.series_status} knownStatuses={knownStatuses} />
-          </td>
-          <td className={BODY_CELL}>{s.start_year ?? <Empty />}</td>
-          <td className={BODY_CELL}>
-            <GenresCell genres={s.genres} />
-          </td>
-          <td className={BODY_CELL}>{s.book_count}</td>
-          <td className={BODY_CELL}>
-            {s.missing_count != null && s.missing_count > 0 ? (
-              <Badge variant="warning">{s.missing_count}</Badge>
-            ) : (
-              <Empty />
-            )}
-          </td>
-          <td className={BODY_CELL}>
-            <RatingCell userRating={s.user_rating} communityScore={s.community_score} />
-          </td>
+          {columns.map((column) => (
+            <td key={column.key} className={BODY_CELL}>
+              {SERIES_CELLS[column.key]?.(s, ctx)}
+            </td>
+          ))}
         </tr>
       ))}
     </TableShell>
   );
 }
 
+interface BooksCellContext {
+  t: TranslateFunction;
+  libraryNames: Record<string, string>;
+  locale?: string;
+}
+
+const BOOKS_CELLS: Record<string, (book: BookDto, ctx: BooksCellContext) => ReactNode> = {
+  title: (book) => (
+    <Link
+      href={`/books/${book.id}`}
+      className="font-medium text-foreground transition-colors hover:text-primary"
+    >
+      {book.title}
+    </Link>
+  ),
+  series: (book, { t }) => book.series ?? t("books.unclassified"),
+  volume: (book) => book.volume ?? <Empty />,
+  volumeType: (book, { t }) => (
+    <span className="text-muted-foreground">{t(VOLUME_TYPE_KEYS[book.volume_type] ?? "volumeType.regular")}</span>
+  ),
+  authors: (book) => {
+    const authors = book.authors.length > 0 ? book.authors.join(", ") : book.author;
+    return authors ? <span className="text-muted-foreground">{authors}</span> : <Empty />;
+  },
+  library: (book, { libraryNames }) => libraryNames[book.library_id] || <Empty />,
+  language: (book) =>
+    book.language ? <span className="uppercase text-muted-foreground">{book.language}</span> : <Empty />,
+  pages: (book) => book.page_count ?? <Empty />,
+  format: (book) =>
+    book.format ? <span className="uppercase text-muted-foreground">{book.format}</span> : <Empty />,
+  size: (book, { locale }) =>
+    book.file_size != null ? <span className="text-muted-foreground">{formatBytes(book.file_size, locale)}</span> : <Empty />,
+  publishDate: (book) => book.publish_date ?? <Empty />,
+  readingStatus: (book, { t }) => t(READING_STATUS_KEYS[book.reading_status] ?? "status.unread"),
+  summary: (book, { t }) =>
+    book.summary ? (
+      <Icon name="check" size="sm" className="text-success" />
+    ) : (
+      <Badge variant="muted">{t("metadata.gap.noSummary")}</Badge>
+    ),
+  isbn: (book) => book.isbn ?? <Empty />,
+  updated: (book, { locale }) => (
+    <span className="whitespace-nowrap text-muted-foreground">{formatDateTime(book.updated_at, locale)}</span>
+  ),
+};
+
 interface MetadataBooksTableProps {
   books: BookDto[];
   t: TranslateFunction;
+  /** Library id → name; the library column is empty without it. */
+  libraryNames?: Record<string, string>;
+  /** Visible column keys; defaults to the full default selection. */
+  visibleColumns?: string[];
+  /** UI locale, used by the size and updated columns. */
+  locale?: string;
 }
 
-export function MetadataBooksTable({ books, t }: MetadataBooksTableProps) {
-  const columns: TableColumn[] = [
-    { key: "title", label: t("metadata.table.title") },
-    { key: "series", label: t("metadata.table.series") },
-    { key: "volume", label: t("metadata.table.volume") },
-    { key: "authors", label: t("metadata.table.authors") },
-    { key: "language", label: t("metadata.table.language") },
-    { key: "pages", label: t("metadata.table.pages") },
-    { key: "format", label: t("metadata.table.format") },
-    { key: "summary", label: t("metadata.table.summary") },
-    { key: "isbn", label: t("metadata.table.isbn") },
-  ];
+export function MetadataBooksTable({
+  books,
+  t,
+  libraryNames = {},
+  visibleColumns,
+  locale,
+}: MetadataBooksTableProps) {
+  const columns = resolveColumns("books", visibleColumns ?? defaultVisibleColumns("books"), t);
+  const ctx: BooksCellContext = { t, libraryNames, locale };
 
   return (
     <TableShell columns={columns}>
-      {books.map((b) => {
-        const authors = b.authors.length > 0 ? b.authors.join(", ") : b.author;
-        const format = b.format;
-        return (
-          <tr key={b.id} className="transition-colors hover:bg-accent/50">
-            <td className={BODY_CELL}>
-              <Link
-                href={`/books/${b.id}`}
-                className="font-medium text-foreground transition-colors hover:text-primary"
-              >
-                {b.title}
-              </Link>
+      {books.map((b) => (
+        <tr key={b.id} className="transition-colors hover:bg-accent/50">
+          {columns.map((column) => (
+            <td key={column.key} className={BODY_CELL}>
+              {BOOKS_CELLS[column.key]?.(b, ctx)}
             </td>
-            <td className={BODY_CELL}>{b.series ?? t("books.unclassified")}</td>
-            <td className={BODY_CELL}>{b.volume ?? <Empty />}</td>
-            <td className={BODY_CELL}>
-              {authors ? <span className="text-muted-foreground">{authors}</span> : <Empty />}
-            </td>
-            <td className={BODY_CELL}>
-              {b.language ? <span className="uppercase text-muted-foreground">{b.language}</span> : <Empty />}
-            </td>
-            <td className={BODY_CELL}>{b.page_count ?? <Empty />}</td>
-            <td className={BODY_CELL}>
-              {format ? <span className="uppercase text-muted-foreground">{format}</span> : <Empty />}
-            </td>
-            <td className={BODY_CELL}>
-              {b.summary ? (
-                <Icon name="check" size="sm" className="text-success" />
-              ) : (
-                <Badge variant="muted">{t("metadata.gap.noSummary")}</Badge>
-              )}
-            </td>
-            <td className={BODY_CELL}>{b.isbn ?? <Empty />}</td>
-          </tr>
-        );
-      })}
+          ))}
+        </tr>
+      ))}
     </TableShell>
   );
 }

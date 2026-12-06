@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 
 import {
   BookDto,
@@ -12,8 +13,10 @@ import {
 import { getServerTranslations } from "@/lib/i18n/server";
 import { paramInt, paramString, paramStringOr } from "@/lib/utils/searchParams";
 import { gapsForTab, isGapTab, isValidGap, totalCountKey, type GapTab } from "@/lib/metadata/gaps";
+import { metadataColumnCookie, parseVisibleColumns } from "@/lib/metadata/columns";
 import { LiveSearchForm, type LiveSearchField } from "@/app/components/LiveSearchForm";
 import { hasActiveFilters, libraryOptions, seriesStatusLabels } from "@/lib/catalog/filters";
+import { MetadataColumnsButton } from "@/app/components/MetadataColumnsButton";
 import { MetadataBooksTable, MetadataSeriesTable } from "@/app/components/MetadataTable";
 import { Card, CardContent, Icon, OffsetPagination, PendingCount } from "@/app/components/ui";
 
@@ -40,8 +43,9 @@ export default async function MetadataPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { t } = await getServerTranslations();
+  const { t, locale } = await getServerTranslations();
   const sp = await searchParams;
+  const cookieStore = await cookies();
 
   const rawTab = paramString(sp, "tab");
   const tab: GapTab = isGapTab(rawTab) ? rawTab : "series";
@@ -89,6 +93,8 @@ export default async function MetadataPage({
   const pageTotal = tab === "series" ? series?.total ?? 0 : books?.total ?? 0;
   const totalPages = Math.ceil(pageTotal / limit);
   const total = summary ? summary[totalCountKey(tab)] : 0;
+  const visibleColumns = parseVisibleColumns(tab, cookieStore.get(metadataColumnCookie(tab))?.value);
+  const libraryNames = Object.fromEntries(libraries.map((library) => [library.id, library.name]));
 
   const gaps = gapsForTab(tab);
 
@@ -171,9 +177,12 @@ export default async function MetadataPage({
         ))}
       </div>
 
-      <p className="mb-4 text-sm text-muted-foreground">
-        {t("metadata.resultCount", { count: String(pageTotal), plural: pageTotal !== 1 ? "s" : "" })}
-      </p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {t("metadata.resultCount", { count: String(pageTotal), plural: pageTotal !== 1 ? "s" : "" })}
+        </p>
+        <MetadataColumnsButton kind={tab} visible={visibleColumns} />
+      </div>
 
       {items.length === 0 ? (
         <Card>
@@ -190,9 +199,17 @@ export default async function MetadataPage({
                   series={items as SeriesDto[]}
                   t={t}
                   knownStatuses={knownStatuses}
+                  libraryNames={libraryNames}
+                  visibleColumns={visibleColumns}
                 />
               ) : (
-                <MetadataBooksTable books={items as BookDto[]} t={t} />
+                <MetadataBooksTable
+                  books={items as BookDto[]}
+                  t={t}
+                  libraryNames={libraryNames}
+                  visibleColumns={visibleColumns}
+                  locale={locale}
+                />
               )}
             </CardContent>
           </Card>
