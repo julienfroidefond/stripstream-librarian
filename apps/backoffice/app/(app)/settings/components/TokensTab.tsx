@@ -1,10 +1,11 @@
 import { invalidateAfter } from "@/lib/cache";
 import { redirect } from "next/navigation";
-import { listTokens, createToken, revokeToken, deleteToken, updateToken, fetchUsers, createUser, deleteUser, updateUser, TokenDto, UserDto, fetchAllGenres, fetchUserGenreRestrictions, setUserGenreRestrictions } from "@/lib/api";
+import { listTokens, createToken, revokeToken, deleteToken, updateToken, fetchUsers, createUser, deleteUser, updateUser, TokenDto, UserDto, fetchAllGenres, fetchUserGenreRestrictions, setUserGenreRestrictions, setUserAgeRestriction } from "@/lib/api";
 import { SettingsCard, Button, Badge, FormField, FormInput, FormSelect, FormRow } from "@/app/components/ui";
 import { TokenUserSelect } from "@/app/components/TokenUserSelect";
 import { UsernameEdit } from "@/app/components/UsernameEdit";
 import { UserGenreRestrictions } from "@/app/components/UserGenreRestrictions";
+import { UserAgeRestriction } from "@/app/components/UserAgeRestriction";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { clearActiveUserIf } from "@/lib/auth/activeUser";
 
@@ -85,6 +86,15 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
     invalidateAfter({ type: "users.changed" });
   }
 
+  async function setAgeRestrictionAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id") as string;
+    const raw = ((formData.get("age_limit") as string) ?? "").trim();
+    const ageLimit = raw === "" ? null : Number(raw);
+    await setUserAgeRestriction(id, ageLimit);
+    invalidateAfter({ type: "users.changed" });
+  }
+
   async function reassignTokenAction(formData: FormData) {
     "use server";
     const id = formData.get("id") as string;
@@ -119,6 +129,7 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("status.read")}</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("status.reading")}</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("users.createdAt")}</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("users.ageLimit")}</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("users.blockedGenres")}</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{t("users.actions")}</th>
               </tr>
@@ -137,6 +148,7 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
                 <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
                 <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
+                <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
               </tr>
               {(() => {
                 const unassigned = tokens.filter(tok => tok.scope === "read" && !tok.user_id && !tok.revoked_at);
@@ -145,6 +157,7 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
                   <tr className="hover:bg-accent/50 transition-colors bg-warning/5">
                     <td className="px-4 py-3 text-sm font-medium text-muted-foreground italic">{t("tokens.noUser")}</td>
                     <td className="px-4 py-3 text-sm text-warning font-medium">{unassigned.length}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground/50">—</td>
@@ -172,6 +185,13 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
                   <td className="px-4 py-3 text-sm text-muted-foreground">
                     {new Date(user.created_at).toLocaleDateString()}
                   </td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">
+                    {user.age_limit != null ? (
+                      <span className="font-medium text-foreground">≤ {user.age_limit}</span>
+                    ) : (
+                      <span className="text-muted-foreground/40 text-xs">{t("users.ageLimitNone")}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {(restrictionsMap[user.id] ?? []).length > 0 ? (
                       <div className="flex flex-wrap gap-1">
@@ -192,6 +212,11 @@ export async function TokensTab({ createdToken }: { createdToken?: string }) {
                         initialBlockedGenres={restrictionsMap[user.id] ?? []}
                         allGenres={allGenres}
                         action={setGenreRestrictionsAction}
+                      />
+                      <UserAgeRestriction
+                        userId={user.id}
+                        initialAgeLimit={user.age_limit}
+                        action={setAgeRestrictionAction}
                       />
                       <form action={deleteUserAction}>
                         <input type="hidden" name="id" value={user.id} />

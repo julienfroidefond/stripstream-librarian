@@ -8,6 +8,7 @@ use sqlx::{Postgres, Row, Transaction};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::users::restrictions::visible_series_cond;
 use crate::{auth::AuthUser, error::ApiError, state::AppState};
 
 pub(crate) mod ai;
@@ -691,7 +692,7 @@ async fn fetch_list_items(
     list_id: Uuid,
     user_id: Option<Uuid>,
 ) -> Result<Vec<ReadingListSeriesDto>, sqlx::Error> {
-    let rows = sqlx::query(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
         SELECT
             s.id           AS series_id,
@@ -732,10 +733,7 @@ async fn fetch_list_items(
             WHERE b2.series_id = s.id
         ) progress ON true
         WHERE rli.list_id = $1
-          AND ($2::uuid IS NULL OR NOT EXISTS (
-              SELECT 1 FROM user_genre_restrictions ugr
-              WHERE ugr.user_id = $2 AND ugr.genre = ANY(s.genres)
-          ))
+          AND {restriction_cond}
         ORDER BY
             CASE WHEN $2::uuid IS NOT NULL
                   AND progress.book_count > 0
@@ -744,7 +742,8 @@ async fn fetch_list_items(
             rli.position,
             rli.created_at
         "#,
-    )
+        restriction_cond = visible_series_cond("$2"),
+    )))
     .bind(list_id)
     .bind(user_id)
     .fetch_all(pool)

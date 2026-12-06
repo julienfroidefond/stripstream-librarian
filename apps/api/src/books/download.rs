@@ -14,7 +14,7 @@ use uuid::Uuid;
 use parsers::BookFormat;
 
 use super::files::current_book_file;
-use crate::users::genre_restrictions::ensure_book_visible;
+use crate::users::restrictions::ensure_book_visible;
 use crate::{auth::AuthUser, error::ApiError, state::AppState};
 
 fn file_content_type(format: BookFormat) -> &'static str {

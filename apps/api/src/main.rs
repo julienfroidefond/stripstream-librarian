@@ -214,13 +214,18 @@ async fn main() -> anyhow::Result<()> {
         )
         .route(
             "/admin/users/{id}/genre-restrictions",
-            get(users::genre_restrictions::get_genre_restrictions)
-                .post(users::genre_restrictions::add_genre_restriction)
-                .put(users::genre_restrictions::set_genre_restrictions),
+            get(users::restrictions::get_genre_restrictions)
+                .post(users::restrictions::add_genre_restriction)
+                .put(users::restrictions::set_genre_restrictions),
         )
         .route(
             "/admin/users/{id}/genre-restrictions/{genre}",
-            delete(users::genre_restrictions::remove_genre_restriction),
+            delete(users::restrictions::remove_genre_restriction),
+        )
+        .route(
+            "/admin/users/{id}/age-restriction",
+            get(users::restrictions::get_age_restriction)
+                .put(users::restrictions::set_age_restriction),
         )
         .route(
             "/admin/tokens",

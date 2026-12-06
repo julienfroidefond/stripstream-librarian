@@ -6,6 +6,7 @@ use sqlx::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::users::restrictions::visible_series_cond;
 use crate::{auth::AuthUser, error::ApiError, state::AppState};
 
 #[derive(Deserialize, ToSchema)]
@@ -69,7 +70,7 @@ pub async fn get_related_series(
         return Err(ApiError::not_found("series not found"));
     }
 
-    let rows = sqlx::query(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
         WITH ref AS (
             SELECT authors, genres, publishers
@@ -109,10 +110,7 @@ pub async fn get_related_series(
                     WHERE rli1.series_id = $1 AND rli2.series_id = s.id
                 )
               )
-              AND ($3::uuid IS NULL OR NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $3 AND ugr.genre = ANY(s.genres)
-              ))
+              AND {restriction_cond}
         ),
         book_counts AS (
             SELECT b.series_id, COUNT(*) AS book_count
@@ -173,14 +171,12 @@ pub async fn get_related_series(
             OR s.publishers && ref.publishers
             OR rlsc.cnt IS NOT NULL
           )
-          AND ($3::uuid IS NULL OR NOT EXISTS (
-              SELECT 1 FROM user_genre_restrictions ugr
-              WHERE ugr.user_id = $3 AND ugr.genre = ANY(s.genres)
-          ))
+          AND {restriction_cond}
         ORDER BY score DESC, COALESCE(bc.book_count, 0) DESC
         LIMIT $2
     "#,
-    )
+        restriction_cond = visible_series_cond("$3"),
+    )))
     .bind(series_id)
     .bind(limit)
     .bind(user_id)

@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   fetchAllGenres: vi.fn(),
   fetchUserGenreRestrictions: vi.fn(),
   setUserGenreRestrictions: vi.fn(),
+  setUserAgeRestriction: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => api);
@@ -36,8 +37,8 @@ const tokens = [
 ];
 
 const users = [
-  { id: "u1", username: "alice", token_count: 2, books_read: 3, books_reading: 1, created_at: "2024-01-01T00:00:00Z" },
-  { id: "u2", username: "bob", token_count: 0, books_read: 0, books_reading: 0, created_at: "2024-01-01T00:00:00Z" },
+  { id: "u1", username: "alice", age_limit: 12, token_count: 2, books_read: 3, books_reading: 1, created_at: "2024-01-01T00:00:00Z" },
+  { id: "u2", username: "bob", age_limit: null, token_count: 0, books_read: 0, books_reading: 0, created_at: "2024-01-01T00:00:00Z" },
 ];
 
 function setup() {
@@ -71,6 +72,7 @@ function fullFormData() {
   fd.append("id", "t1");
   fd.append("username", "carol");
   fd.append("blocked_genres", JSON.stringify(["Action"]));
+  fd.append("age_limit", "16");
   return fd;
 }
 
@@ -85,6 +87,7 @@ describe("TokensTab", () => {
     expect(screen.getAllByText("alice").length).toBeGreaterThan(0);
     expect(screen.getAllByText("bob").length).toBeGreaterThan(0);
     expect(screen.getByText("Drama")).toBeInTheDocument();
+    expect(screen.getByText("≤ 12")).toBeInTheDocument();
     expect(screen.getByText("sl_secret")).toBeInTheDocument();
     expect(screen.getAllByText("tokens.noUser").length).toBeGreaterThan(0);
     expect(screen.getByText("tokens.revoked")).toBeInTheDocument();
@@ -121,6 +124,7 @@ describe("TokensTab", () => {
     expect(api.deleteUser).toHaveBeenCalledWith("t1");
     expect(api.updateUser).toHaveBeenCalledWith("t1", "carol");
     expect(api.setUserGenreRestrictions).toHaveBeenCalledWith("t1", ["Action"]);
+    expect(api.setUserAgeRestriction).toHaveBeenCalledWith("t1", 16);
     expect(api.updateToken).toHaveBeenCalledWith("t1", "u1");
     expect(redirect).toHaveBeenCalledWith(expect.stringContaining("/settings?tab=tokens&created="));
     expect(invalidateAfter).toHaveBeenCalledWith({ type: "tokens.changed" });
@@ -141,5 +145,6 @@ describe("TokensTab", () => {
     expect(api.createToken).not.toHaveBeenCalled();
     expect(api.updateUser).not.toHaveBeenCalled();
     expect(api.setUserGenreRestrictions).toHaveBeenCalledWith("t1", []);
+    expect(api.setUserAgeRestriction).toHaveBeenCalledWith("t1", null);
   });
 });

@@ -774,6 +774,12 @@ const en: Record<TranslationKey, string> = {
   "users.manageRestrictions": "Manage restrictions",
   "users.genres": "Genres",
   "users.noGenre": "No genre available",
+  "users.ageLimit": "Max age",
+  "users.manageAge": "Age limit",
+  "users.ageRestriction": "Age restriction",
+  "users.ageLimitHelp": "Highest recommended minimum age this reader can access. Series classified above it are hidden; series with no age stay visible. Leave empty for no restriction.",
+  "users.ageLimitNone": "No limit",
+  "users.ageLimitInvalid": "Enter a whole number between 0 and 100.",
 
   // Settings page
   "settings.title": "Settings",

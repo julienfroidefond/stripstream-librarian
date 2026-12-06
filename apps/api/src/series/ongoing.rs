@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::catalog::{self, SeriesRequest};
 use super::{helpers, require_user, OngoingQuery, SeriesItem, SeriesMetadata};
 use crate::books::files::current_book_file_join;
-use crate::users::genre_restrictions::ensure_series_visible;
+use crate::users::restrictions::{ensure_series_visible, visible_series_cond};
 use crate::{auth::AuthUser, books::BookItem, error::ApiError, state::AppState};
 
 // ─── Ongoing series / books ──────────────────────────────────────────────────
@@ -127,10 +127,7 @@ pub async fn ongoing_books(
                       WHERE bx.series_id = b.series_id AND bx.volume_type <> 'hs'
                   )
               )
-              AND NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $2 AND ugr.genre = ANY(s.genres)
-              )
+              AND {restriction_cond}
               AND NOT EXISTS (
                   SELECT 1 FROM series_user_shelves sus
                   WHERE sus.user_id = $2 AND sus.series_id = s.id
@@ -145,6 +142,7 @@ pub async fn ongoing_books(
         LIMIT $1
         "#,
         current_file = current_book_file_join!("size_bytes"),
+        restriction_cond = visible_series_cond("$2"),
     );
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))

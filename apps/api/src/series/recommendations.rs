@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
+use crate::users::restrictions::visible_series_cond;
 use crate::{error::ApiError, state::AppState};
 
 #[derive(Deserialize, ToSchema)]
@@ -88,7 +89,7 @@ pub async fn get_recommendations(
         return Ok(Json(vec![]));
     };
 
-    let rows = sqlx::query(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
         -- Step 1: source series from recent reading, with recency and engagement weights
         WITH source_base AS (
@@ -170,9 +171,9 @@ pub async fn get_recommendations(
             WHERE cand.id NOT IN (SELECT series_id FROM started)
               AND cand.id != src.series_id
               AND (
-                  COALESCE(cand.authors, '{}') && src.authors
-                  OR COALESCE(cand.genres, '{}') && src.genres
-                  OR COALESCE(cand.publishers, '{}') && src.publishers
+                  COALESCE(cand.authors, '{{}}') && src.authors
+                  OR COALESCE(cand.genres, '{{}}') && src.genres
+                  OR COALESCE(cand.publishers, '{{}}') && src.publishers
               )
             UNION
             -- Reading list co-occurrences not already captured by structural overlap
@@ -355,14 +356,12 @@ pub async fn get_recommendations(
             SELECT COUNT(*) AS book_count FROM books b WHERE b.series_id = s.id
         ) bc ON TRUE
         WHERE COALESCE(bc.book_count, 0) > 0
-          AND NOT EXISTS (
-              SELECT 1 FROM user_genre_restrictions ugr
-              WHERE ugr.user_id = $1 AND ugr.genre = ANY(s.genres)
-            )
+          AND {restriction_cond}
         ORDER BY cs.score DESC, cs.matched_source_count DESC, COALESCE(bc.book_count, 0) DESC, s.name ASC
         LIMIT $3
         "#,
-    )
+        restriction_cond = visible_series_cond("$1"),
+    )))
     .bind(uid)
     .bind(n_sources)
     .bind(limit)

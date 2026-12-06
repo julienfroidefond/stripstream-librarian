@@ -15,6 +15,8 @@ pub struct UserResponse {
     #[schema(value_type = String)]
     pub id: Uuid,
     pub username: String,
+    /// Highest `series.min_age` this reader is shown; `null` = no restriction.
+    pub age_limit: Option<i32>,
     pub token_count: i64,
     pub books_read: i64,
     pub books_reading: i64,
@@ -44,14 +46,14 @@ pub async fn list_users(
 ) -> Result<Json<Vec<UserResponse>>, ApiError> {
     let rows = sqlx::query(
         r#"
-        SELECT u.id, u.username, u.created_at,
+        SELECT u.id, u.username, u.age_limit, u.created_at,
                COUNT(DISTINCT t.id) AS token_count,
                COUNT(DISTINCT brp.book_id) FILTER (WHERE brp.status = 'read')    AS books_read,
                COUNT(DISTINCT brp.book_id) FILTER (WHERE brp.status = 'reading') AS books_reading
         FROM users u
         LEFT JOIN api_tokens t      ON t.user_id = u.id AND t.revoked_at IS NULL
         LEFT JOIN book_reading_progress brp ON brp.user_id = u.id
-        GROUP BY u.id, u.username, u.created_at
+        GROUP BY u.id, u.username, u.age_limit, u.created_at
         ORDER BY u.created_at DESC
         "#,
     )
@@ -63,6 +65,7 @@ pub async fn list_users(
         .map(|row| UserResponse {
             id: row.get("id"),
             username: row.get("username"),
+            age_limit: row.get("age_limit"),
             token_count: row.get("token_count"),
             books_read: row.get("books_read"),
             books_reading: row.get("books_reading"),
@@ -97,7 +100,7 @@ pub async fn create_user(
 
     let id = Uuid::new_v4();
     let row = sqlx::query(
-        "INSERT INTO users (id, username) VALUES ($1, $2) RETURNING id, username, created_at",
+        "INSERT INTO users (id, username) VALUES ($1, $2) RETURNING id, username, age_limit, created_at",
     )
     .bind(id)
     .bind(input.username.trim())
@@ -115,6 +118,7 @@ pub async fn create_user(
     Ok(Json(UserResponse {
         id: row.get("id"),
         username: row.get("username"),
+        age_limit: row.get("age_limit"),
         token_count: 0,
         books_read: 0,
         books_reading: 0,

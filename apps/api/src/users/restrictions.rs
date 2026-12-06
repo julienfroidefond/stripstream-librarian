@@ -11,28 +11,55 @@ use crate::{error::ApiError, state::AppState};
 
 // ─── Access checks ──────────────────────────────────────────────────────────
 
+/// Highest `series.min_age` the schema allows (see migration `0145`). A reader
+/// without an `age_limit` therefore sees every classification.
+const MAX_SERIES_MIN_AGE: i32 = 100;
+
+/// SQL predicate hiding the series aliased `s` from the reader bound at
+/// `user_param` (a `$n` placeholder): a series carrying one of the reader's
+/// blocked genres, or classified above their `users.age_limit`, is hidden.
+/// Callers append it to their `WHERE` with `AND`.
+///
+/// This is the single rule behind [`series_visible`], the catalogue listings,
+/// search, recommendations and reading lists, so a series filtered out of a
+/// listing is also a 404 on its detail and its books. A reader without an
+/// `age_limit` keeps every series; a series without `min_age` is never hidden
+/// by age.
+pub(crate) fn visible_series_cond(user_param: &str) -> String {
+    format!(
+        "(({user_param})::uuid IS NULL OR (
+            NOT EXISTS (
+                SELECT 1 FROM user_genre_restrictions ugr
+                WHERE ugr.user_id = {user_param} AND ugr.genre = ANY(s.genres)
+            )
+            AND (s.min_age IS NULL OR s.min_age <= COALESCE(
+                (SELECT age_user.age_limit FROM users age_user WHERE age_user.id = {user_param}),
+                {MAX_SERIES_MIN_AGE}
+            ))
+        ))"
+    )
+}
+
 /// Whether `user_id` may see the series `series_id`: an unrestricted caller
 /// (`None`: admin token without impersonation) sees everything, a reader never
-/// sees a series carrying one of their blocked genres. Same rule as the
-/// `NOT EXISTS (… user_genre_restrictions …)` filters of the listings and of
-/// `GET /series/{id}/details`. A missing series is reported as not visible.
+/// sees a series carrying one of their blocked genres or above their age
+/// limit. Same rule as [`visible_series_cond`]. A missing series is reported
+/// as not visible.
 pub(crate) async fn series_visible(
     pool: &PgPool,
     user_id: Option<Uuid>,
     series_id: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
+    let visible_cond = visible_series_cond("$2");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         r#"
         SELECT EXISTS (
             SELECT 1 FROM series s
             WHERE s.id = $1
-              AND ($2::uuid IS NULL OR NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $2 AND ugr.genre = ANY(s.genres)
-              ))
+              AND {visible_cond}
         )
-        "#,
-    )
+        "#
+    )))
     .bind(series_id)
     .bind(user_id)
     .fetch_one(pool)
@@ -66,19 +93,17 @@ pub(crate) async fn ensure_book_visible(
     let Some(user_id) = user_id else {
         return Ok(());
     };
-    let visible: bool = sqlx::query_scalar(
+    let visible_cond = visible_series_cond("$2");
+    let visible: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         r#"
         SELECT EXISTS (
             SELECT 1 FROM books b
             LEFT JOIN series s ON s.id = b.series_id
             WHERE b.id = $1
-              AND NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $2 AND ugr.genre = ANY(s.genres)
-              )
+              AND {visible_cond}
         )
-        "#,
-    )
+        "#
+    )))
     .bind(book_id)
     .bind(user_id)
     .fetch_one(pool)
@@ -105,6 +130,38 @@ pub struct SetGenreRestrictionsRequest {
     pub blocked_genres: Vec<String>,
 }
 
+/// The reader's `age_limit`: the highest `series.min_age` they are shown, or
+/// `null` when they have no age restriction.
+#[derive(Serialize, ToSchema)]
+pub struct UserAgeRestrictionResponse {
+    pub age_limit: Option<i32>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct SetAgeRestrictionRequest {
+    pub age_limit: Option<i32>,
+}
+
+async fn ensure_user(pool: &PgPool, id: Uuid) -> Result<(), ApiError> {
+    let exists = sqlx::query("SELECT 1 FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    if exists.is_none() {
+        return Err(ApiError::not_found("user not found"));
+    }
+    Ok(())
+}
+
+async fn blocked_genres(pool: &PgPool, id: Uuid) -> Result<Vec<String>, sqlx::Error> {
+    let rows =
+        sqlx::query("SELECT genre FROM user_genre_restrictions WHERE user_id = $1 ORDER BY genre")
+            .bind(id)
+            .fetch_all(pool)
+            .await?;
+    Ok(rows.into_iter().map(|r| r.get("genre")).collect())
+}
+
 /// Get blocked genres for a user
 #[utoipa::path(
     get,
@@ -123,21 +180,9 @@ pub async fn get_genre_restrictions(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<UserGenreRestrictionsResponse>, ApiError> {
-    let exists = sqlx::query("SELECT 1 FROM users WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("user not found"));
-    }
+    ensure_user(&state.pool, id).await?;
 
-    let rows =
-        sqlx::query("SELECT genre FROM user_genre_restrictions WHERE user_id = $1 ORDER BY genre")
-            .bind(id)
-            .fetch_all(&state.pool)
-            .await?;
-
-    let blocked_genres = rows.into_iter().map(|r| r.get("genre")).collect();
+    let blocked_genres = blocked_genres(&state.pool, id).await?;
     Ok(Json(UserGenreRestrictionsResponse { blocked_genres }))
 }
 
@@ -165,13 +210,7 @@ pub async fn add_genre_restriction(
         return Err(ApiError::bad_request("genre is required"));
     }
 
-    let exists = sqlx::query("SELECT 1 FROM users WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("user not found"));
-    }
+    ensure_user(&state.pool, id).await?;
 
     sqlx::query(
         "INSERT INTO user_genre_restrictions (user_id, genre) VALUES ($1, $2) ON CONFLICT DO NOTHING",
@@ -181,13 +220,7 @@ pub async fn add_genre_restriction(
     .execute(&state.pool)
     .await?;
 
-    let rows =
-        sqlx::query("SELECT genre FROM user_genre_restrictions WHERE user_id = $1 ORDER BY genre")
-            .bind(id)
-            .fetch_all(&state.pool)
-            .await?;
-
-    let blocked_genres = rows.into_iter().map(|r| r.get("genre")).collect();
+    let blocked_genres = blocked_genres(&state.pool, id).await?;
     Ok(Json(UserGenreRestrictionsResponse { blocked_genres }))
 }
 
@@ -212,13 +245,7 @@ pub async fn remove_genre_restriction(
     State(state): State<AppState>,
     Path((id, genre)): Path<(Uuid, String)>,
 ) -> Result<Json<UserGenreRestrictionsResponse>, ApiError> {
-    let exists = sqlx::query("SELECT 1 FROM users WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("user not found"));
-    }
+    ensure_user(&state.pool, id).await?;
 
     sqlx::query("DELETE FROM user_genre_restrictions WHERE user_id = $1 AND genre = $2")
         .bind(id)
@@ -226,13 +253,7 @@ pub async fn remove_genre_restriction(
         .execute(&state.pool)
         .await?;
 
-    let rows =
-        sqlx::query("SELECT genre FROM user_genre_restrictions WHERE user_id = $1 ORDER BY genre")
-            .bind(id)
-            .fetch_all(&state.pool)
-            .await?;
-
-    let blocked_genres = rows.into_iter().map(|r| r.get("genre")).collect();
+    let blocked_genres = blocked_genres(&state.pool, id).await?;
     Ok(Json(UserGenreRestrictionsResponse { blocked_genres }))
 }
 
@@ -256,13 +277,7 @@ pub async fn set_genre_restrictions(
     Path(id): Path<Uuid>,
     Json(input): Json<SetGenreRestrictionsRequest>,
 ) -> Result<Json<UserGenreRestrictionsResponse>, ApiError> {
-    let exists = sqlx::query("SELECT 1 FROM users WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("user not found"));
-    }
+    ensure_user(&state.pool, id).await?;
 
     let mut tx = state.pool.begin().await?;
 
@@ -290,16 +305,82 @@ pub async fn set_genre_restrictions(
 
     tx.commit().await?;
 
-    let rows =
-        sqlx::query("SELECT genre FROM user_genre_restrictions WHERE user_id = $1 ORDER BY genre")
-            .bind(id)
-            .fetch_all(&state.pool)
-            .await?;
-
-    let blocked_genres = rows.into_iter().map(|r| r.get("genre")).collect();
+    let blocked_genres = blocked_genres(&state.pool, id).await?;
     Ok(Json(UserGenreRestrictionsResponse { blocked_genres }))
 }
 
+/// Get a user's age restriction
+#[utoipa::path(
+    get,
+    path = "/admin/users/{id}/age-restriction",
+    tag = "users",
+    params(("id" = String, Path, description = "User UUID")),
+    responses(
+        (status = 200, body = UserAgeRestrictionResponse),
+        (status = 401, description = "Unauthorized"),
+        (status = 403, description = "Forbidden - Admin scope required"),
+        (status = 404, description = "User not found"),
+    ),
+    security(("Bearer" = []))
+)]
+pub async fn get_age_restriction(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<UserAgeRestrictionResponse>, ApiError> {
+    ensure_user(&state.pool, id).await?;
+
+    let age_limit: Option<i32> = sqlx::query_scalar("SELECT age_limit FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_one(&state.pool)
+        .await?;
+
+    Ok(Json(UserAgeRestrictionResponse { age_limit }))
+}
+
+/// Replace a user's age restriction (`null` removes it)
+#[utoipa::path(
+    put,
+    path = "/admin/users/{id}/age-restriction",
+    tag = "users",
+    params(("id" = String, Path, description = "User UUID")),
+    request_body = SetAgeRestrictionRequest,
+    responses(
+        (status = 200, body = UserAgeRestrictionResponse),
+        (status = 400, description = "Invalid age limit"),
+        (status = 401, description = "Unauthorized"),
+        (status = 403, description = "Forbidden - Admin scope required"),
+        (status = 404, description = "User not found"),
+    ),
+    security(("Bearer" = []))
+)]
+pub async fn set_age_restriction(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<SetAgeRestrictionRequest>,
+) -> Result<Json<UserAgeRestrictionResponse>, ApiError> {
+    if let Some(age_limit) = input.age_limit {
+        if !(0..=MAX_SERIES_MIN_AGE).contains(&age_limit) {
+            return Err(ApiError::bad_request(format!(
+                "age_limit must be between 0 and {MAX_SERIES_MIN_AGE}"
+            )));
+        }
+    }
+
+    let result = sqlx::query("UPDATE users SET age_limit = $1 WHERE id = $2")
+        .bind(input.age_limit)
+        .bind(id)
+        .execute(&state.pool)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(ApiError::not_found("user not found"));
+    }
+
+    Ok(Json(UserAgeRestrictionResponse {
+        age_limit: input.age_limit,
+    }))
+}
+
 #[cfg(test)]
-#[path = "tests/genre_restrictions.rs"]
+#[path = "tests/restrictions.rs"]
 mod tests;

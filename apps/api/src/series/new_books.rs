@@ -8,6 +8,7 @@ use crate::books::files::current_book_file_join;
 use crate::books::BookItem;
 use crate::error::ApiError;
 use crate::state::AppState;
+use crate::users::restrictions::visible_series_cond;
 
 #[derive(Deserialize, ToSchema)]
 pub struct NewBooksQuery {
@@ -87,10 +88,7 @@ pub async fn new_books_in_read_series(
                       WHERE bx.series_id = b.series_id AND bx.volume_type <> 'hs'
                   )
               )
-              AND NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $2 AND ugr.genre = ANY(s.genres)
-              )
+              AND {restriction_cond}
               AND NOT EXISTS (
                   SELECT 1 FROM series_user_shelves sus
                   WHERE sus.user_id = $2 AND sus.series_id = s.id
@@ -105,6 +103,7 @@ pub async fn new_books_in_read_series(
         LIMIT $1
         "#,
         current_file = current_book_file_join!("size_bytes"),
+        restriction_cond = visible_series_cond("$2"),
     );
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))

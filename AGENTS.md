@@ -270,6 +270,17 @@ Handlers translate their DTO into a typed `SeriesRequest` and only shape the res
 query that projects `SeriesItem` elsewhere, and never silently ignore an unknown filter value — it is
 a 400 listing the accepted values.
 
+### Reader Restrictions (`apps/api/src/users/restrictions.rs`)
+
+A reader sees a series unless it carries one of their blocked genres (`user_genre_restrictions`) or
+its `series.min_age` is above their `users.age_limit`. That single rule is written once, by
+`visible_series_cond(user_param)`, and consumed by `series_visible` / `ensure_series_visible` /
+`ensure_book_visible` and by every listing filter (catalogue, search, recommendations, ongoing,
+new-in-series, reading lists, `/books`). A NULL `min_age` and a NULL `age_limit` hide nothing.
+`BOOKS_SEARCH_SQL` / `SERIES_SEARCH_SQL` are `const` SQL and are kept in sync by hand with the
+helper. Never write an inline `NOT EXISTS (… user_genre_restrictions …)` filter in a query: a series
+hidden from a listing must also be a 404 on its detail and its books.
+
 ### Series Identity (`crates/core/src/series_identity.rs`)
 
 The SQL `norm_text` key (lowercase + unaccent) is the only series-name key. A raw name matches a

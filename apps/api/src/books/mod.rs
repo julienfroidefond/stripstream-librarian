@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 use crate::books::files::current_book_file_join;
 use crate::series::update::prune_series_if_empty;
-use crate::users::genre_restrictions::ensure_book_visible;
+use crate::users::restrictions::{ensure_book_visible, visible_series_cond};
 use crate::{auth::AuthUser, error::ApiError, index_jobs::IndexJobResponse, state::AppState};
 
 #[derive(Deserialize, ToSchema)]
@@ -269,6 +269,7 @@ pub async fn list_books(
     };
     p += 1;
     let uid_p = p;
+    let restriction_cond = visible_series_cond(&format!("${uid_p}"));
 
     // Correctness: brp's PK is (book_id, user_id), so omitting this join when the
     // reading-status filter is unused cannot change COUNT(*).
@@ -291,10 +292,7 @@ pub async fn list_books(
              {metadata_cond}
              {gap_cond}
              {q_cond}
-             AND (${uid_p}::uuid IS NULL OR NOT EXISTS (
-                 SELECT 1 FROM user_genre_restrictions ugr
-                 WHERE ugr.user_id = ${uid_p} AND ugr.genre = ANY(s.genres)
-             ))"#
+             AND {restriction_cond}"#
     );
 
     let order_clause = if query.sort.as_deref() == Some("latest") {
@@ -327,10 +325,7 @@ pub async fn list_books(
           {metadata_cond}
           {gap_cond}
           {q_cond}
-          AND (${uid_p}::uuid IS NULL OR NOT EXISTS (
-              SELECT 1 FROM user_genre_restrictions ugr
-              WHERE ugr.user_id = ${uid_p} AND ugr.genre = ANY(s.genres)
-          ))
+          AND {restriction_cond}
         ORDER BY {order_clause}
         LIMIT ${limit_p} OFFSET ${offset_p}
         "#,

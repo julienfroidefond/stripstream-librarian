@@ -405,6 +405,77 @@ async fn search_series_genre_restriction_hides_blocked(pool: sqlx::PgPool) {
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
+async fn search_hides_series_above_the_age_limit(pool: sqlx::PgPool) {
+    let lib_id = create_test_library(&pool, "comics").await;
+
+    let all_ages = create_test_series_with_genres(&pool, lib_id, "Dragon Kids", &["kids"]).await;
+    let adult = create_test_series_with_genres(&pool, lib_id, "Dragon Adult", &["adult"]).await;
+    let unrated = create_test_series_with_genres(&pool, lib_id, "Dragon Unknown", &["kids"]).await;
+    for (series_id, min_age) in [(all_ages, 0), (adult, 18)] {
+        sqlx::query("UPDATE series SET min_age = $1 WHERE id = $2")
+            .bind(min_age)
+            .bind(series_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    for (series_id, title) in [
+        (all_ages, "Dragon Kids Vol 1"),
+        (adult, "Dragon Adult Vol 1"),
+        (unrated, "Dragon Unknown Vol 1"),
+    ] {
+        create_test_book(&pool, lib_id, Some(series_id), title, "comic", None, &[]).await;
+    }
+
+    let user_id = create_test_user(&pool, "kid").await;
+    sqlx::query("UPDATE users SET age_limit = 12 WHERE id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let rows = sqlx::query(SERIES_SQL)
+        .bind("%Dragon%")
+        .bind(None::<Uuid>)
+        .bind(None::<&str>)
+        .bind(20i64)
+        .bind(Some(user_id))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.get("series_id")).collect();
+    assert!(ids.contains(&all_ages));
+    assert!(!ids.contains(&adult));
+    assert!(ids.contains(&unrated));
+
+    let rows = sqlx::query(BOOKS_SQL)
+        .bind("%Dragon%")
+        .bind(None::<Uuid>)
+        .bind(None::<&str>)
+        .bind(20i64)
+        .bind(Some(user_id))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows
+        .iter()
+        .all(|r| r.get::<Option<String>, _>("series").as_deref() != Some("Dragon Adult")));
+
+    // The admin (no reader) sees everything.
+    let rows = sqlx::query(SERIES_SQL)
+        .bind("%Dragon%")
+        .bind(None::<Uuid>)
+        .bind(None::<&str>)
+        .bind(20i64)
+        .bind(None::<Uuid>)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
 async fn search_series_book_count_not_inflated_by_multiple_readers(pool: sqlx::PgPool) {
     let lib_id = create_test_library(&pool, "comics").await;
     let series_id = create_test_series(&pool, lib_id, "Dragon Ball").await;

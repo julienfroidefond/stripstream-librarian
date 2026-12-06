@@ -105,10 +105,16 @@ pub(crate) const BOOKS_SEARCH_SQL: &str = r#"
         )
         AND ($2::uuid IS NULL OR b.library_id = $2)
         AND ($3::text IS NULL OR b.kind = $3)
-        AND ($5::uuid IS NULL OR NOT EXISTS (
-            SELECT 1 FROM user_genre_restrictions ugr
-            WHERE ugr.user_id = $5 AND ugr.genre = ANY(s.genres)
-        ))
+        -- Keep in sync with `users::restrictions::visible_series_cond` (const SQL).
+        AND (($5::uuid IS NULL OR (
+            NOT EXISTS (
+                SELECT 1 FROM user_genre_restrictions ugr
+                WHERE ugr.user_id = $5 AND ugr.genre = ANY(s.genres)
+            )
+            AND (s.min_age IS NULL OR s.min_age <= COALESCE(
+                (SELECT age_user.age_limit FROM users age_user WHERE age_user.id = $5), 100
+            ))
+        )))
         ORDER BY
             CASE
                 WHEN norm_text(b.title) = btrim(norm_text($1), '%') THEN 0
@@ -130,10 +136,16 @@ pub(crate) const SERIES_SEARCH_SQL: &str = r#"
             FROM series s
             WHERE norm_text(s.name) LIKE norm_text($1)
               AND ($2::uuid IS NULL OR s.library_id = $2)
-              AND ($5::uuid IS NULL OR NOT EXISTS (
-                  SELECT 1 FROM user_genre_restrictions ugr
-                  WHERE ugr.user_id = $5 AND ugr.genre = ANY(s.genres)
-              ))
+              -- Keep in sync with `users::restrictions::visible_series_cond` (const SQL).
+              AND (($5::uuid IS NULL OR (
+                  NOT EXISTS (
+                      SELECT 1 FROM user_genre_restrictions ugr
+                      WHERE ugr.user_id = $5 AND ugr.genre = ANY(s.genres)
+                  )
+                  AND (s.min_age IS NULL OR s.min_age <= COALESCE(
+                      (SELECT age_user.age_limit FROM users age_user WHERE age_user.id = $5), 100
+                  ))
+              )))
             ORDER BY s.name ASC
             LIMIT $4
         ),
