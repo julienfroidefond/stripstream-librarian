@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.205 — 2026-12-11
+
+### Corrections
+
+- **security** — reject traversal before canonicalising staging paths ([#361](https://github.com/julienfroidefond/stripstream-librarian/pull/361))
+
 ## v3.32.204 — 2026-12-11
 
 <details>
