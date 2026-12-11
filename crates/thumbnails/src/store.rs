@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::Result;
@@ -59,6 +59,22 @@ impl ThumbnailStore {
         self.directory().join(format!("{book_id}.{RAW_EXT}"))
     }
 
+    /// Canonical store directory, created when missing. The configured
+    /// directory comes from `app_settings`; refuse anything that is not a
+    /// concrete absolute folder before touching the filesystem.
+    fn prepared_directory(&self) -> io::Result<PathBuf> {
+        let directory = self.directory();
+        validate_directory(directory)?;
+        std::fs::create_dir_all(directory)?;
+        canonical_directory(directory)
+    }
+
+    /// Canonical store directory, without creating it.
+    fn existing_directory(&self) -> io::Result<PathBuf> {
+        validate_directory(self.directory())?;
+        canonical_directory(self.directory())
+    }
+
     /// Book a store file belongs to: `<uuid>.<webp|jpg|png|raw>`. Any other
     /// file name (temporary files included) returns `None`.
     pub fn book_id_of(path: &Path) -> Option<Uuid> {
@@ -89,32 +105,51 @@ impl ThumbnailStore {
     /// the thumbnails of the same book left in another format. Returns the
     /// published path.
     pub fn publish(&self, book_id: Uuid, thumbnail: &EncodedThumbnail) -> io::Result<PathBuf> {
-        let path = self.path_for(book_id, thumbnail.ext);
-        write_atomic(&path, &thumbnail.bytes)?;
+        let directory = self.prepared_directory()?;
+        let file_name = format!("{book_id}.{}", thumbnail.ext.as_str());
+        write_atomic(&directory, &file_name, &thumbnail.bytes)?;
         for ext in ThumbnailExt::ALL {
             if ext != thumbnail.ext {
-                remove_if_present(&self.path_for(book_id, ext));
+                remove_if_present(&directory, &format!("{book_id}.{}", ext.as_str()));
             }
         }
-        Ok(path)
+        // Keep returning the configured path: it is the one persisted in the
+        // database and read back by the API, even when an ancestor is a
+        // symlink (macOS `/var` -> `/private/var`).
+        Ok(self.path_for(book_id, thumbnail.ext))
     }
 
     /// Atomically store the raw page of `book_id`, to be encoded later.
     pub fn stage_raw(&self, book_id: Uuid, bytes: &[u8]) -> io::Result<PathBuf> {
-        let path = self.raw_path_for(book_id);
-        write_atomic(&path, bytes)?;
-        Ok(path)
+        let directory = self.prepared_directory()?;
+        write_atomic(&directory, &format!("{book_id}.{RAW_EXT}"), bytes)?;
+        Ok(self.raw_path_for(book_id))
     }
 
     /// Encode the staged raw page of `book_id`, publish it and delete the raw
     /// file. Returns the published path.
     pub fn publish_raw(&self, book_id: Uuid, raw_path: &Path) -> Result<PathBuf> {
-        let raw = std::fs::read(raw_path)
-            .map_err(|e| anyhow::anyhow!("failed to read raw image {}: {e}", raw_path.display()))?;
-        let thumbnail = self.encode(&raw)?;
-        let path = self.publish(book_id, &thumbnail)?;
-        remove_if_present(raw_path);
-        Ok(path)
+        let directory = self.prepared_directory()?;
+        let raw = std::fs::canonicalize(raw_path).map_err(|e| {
+            anyhow::anyhow!("failed to resolve raw image {}: {e}", raw_path.display())
+        })?;
+        if raw.parent() != Some(directory.as_path()) || !raw.starts_with(&directory) {
+            anyhow::bail!(
+                "raw image {} is outside the thumbnail directory {}",
+                raw_path.display(),
+                directory.display()
+            );
+        }
+        let file_name = raw
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| anyhow::anyhow!("invalid raw image name {}", raw_path.display()))?;
+        let bytes = std::fs::read(&raw)
+            .map_err(|e| anyhow::anyhow!("failed to read raw image {}: {e}", raw.display()))?;
+        let thumbnail = self.encode(&bytes)?;
+        self.publish(book_id, &thumbnail)?;
+        remove_if_present(&directory, file_name);
+        Ok(self.path_for(book_id, thumbnail.ext))
     }
 
     /// Delete every file of `book_id` (all formats and the raw page). Returns
@@ -124,10 +159,13 @@ impl ThumbnailStore {
     /// directory scan, and callers purge books one by one in a loop. They are
     /// swept by [`Self::purge_orphans`].
     pub fn purge(&self, book_id: Uuid) -> usize {
-        remove_if_present(&self.raw_path_for(book_id));
+        let Ok(directory) = self.existing_directory() else {
+            return 0;
+        };
+        remove_if_present(&directory, &format!("{book_id}.{RAW_EXT}"));
         ThumbnailExt::ALL
             .into_iter()
-            .filter(|ext| remove_if_present(&self.path_for(book_id, *ext)))
+            .filter(|ext| remove_if_present(&directory, &format!("{book_id}.{}", ext.as_str())))
             .count()
     }
 
@@ -140,32 +178,108 @@ impl ThumbnailStore {
     }
 
     fn purge_orphans_at(&self, known_books: &HashSet<Uuid>, now: SystemTime) -> usize {
-        let Ok(entries) = std::fs::read_dir(self.directory()) else {
+        let Ok(directory) = self.existing_directory() else {
+            return 0;
+        };
+        let Ok(entries) = std::fs::read_dir(&directory) else {
             return 0;
         };
         entries
             .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| {
-                if let Some(book_id) = Self::book_id_of(path) {
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| {
+                let path = directory.join(name);
+                if let Some(book_id) = Self::book_id_of(&path) {
                     return !known_books.contains(&book_id);
                 }
-                Self::temporary_book_id_of(path).is_some() && is_stale(path, now)
+                Self::temporary_book_id_of(&path).is_some() && is_stale(&path, now)
             })
-            .filter(|path| remove_if_present(path))
+            .filter(|name| remove_if_present(&directory, name))
             .count()
     }
 }
 
-/// Write `bytes` to `path` through a temporary sibling and a rename.
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let directory = path
-        .parent()
-        .ok_or_else(|| io::Error::other("thumbnail path has no parent directory"))?;
-    std::fs::create_dir_all(directory)?;
-    let temporary = temporary_sibling(path)?;
+/// Reject directories that are not a concrete absolute folder: relative
+/// paths, the filesystem root and any `..` component are refused. A directory
+/// that already exists must be a real directory, not a symlink, so replacing
+/// the configured leaf cannot redirect the whole store.
+///
+/// Public because the API validates `app_settings.thumbnail.directory` with
+/// the same rule before persisting it (CodeQL `rust/path-injection`).
+pub fn validate_directory(directory: &Path) -> io::Result<()> {
+    if !directory.is_absolute() {
+        return Err(invalid_input("thumbnail directory must be absolute"));
+    }
+    if directory.parent().is_none() {
+        return Err(invalid_input(
+            "thumbnail directory cannot be the filesystem root",
+        ));
+    }
+    if directory
+        .components()
+        .any(|component| matches!(component, Component::ParentDir))
+    {
+        return Err(invalid_input(
+            "thumbnail directory cannot contain a parent directory component",
+        ));
+    }
+    match std::fs::symlink_metadata(directory) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err(invalid_input(
+                    "thumbnail directory must not be a symbolic link",
+                ));
+            }
+            if !metadata.is_dir() {
+                return Err(invalid_input("thumbnail directory must be a directory"));
+            }
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
+/// Canonicalise the configured directory; the leaf was already checked to be a
+/// real directory by [`validate_directory`].
+fn canonical_directory(directory: &Path) -> io::Result<PathBuf> {
+    let canonical = std::fs::canonicalize(directory)?;
+    if !canonical.is_dir() {
+        return Err(invalid_input("thumbnail directory must be a directory"));
+    }
+    Ok(canonical)
+}
+
+/// Join a single file name under a canonical directory, refusing anything
+/// that could escape it (separators, `..`, empty names).
+fn confined_file(directory: &Path, file_name: &str) -> io::Result<PathBuf> {
+    if file_name.is_empty()
+        || file_name == "."
+        || file_name == ".."
+        || file_name.contains('/')
+        || file_name.contains('\\')
+    {
+        return Err(invalid_input("invalid thumbnail file name"));
+    }
+    let path = directory.join(file_name);
+    if path.parent() != Some(directory) || !path.starts_with(directory) {
+        return Err(invalid_input("thumbnail path escapes its directory"));
+    }
+    Ok(path)
+}
+
+fn invalid_input(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+/// Write `bytes` to `file_name` under `directory` through a temporary sibling
+/// and a rename. `directory` is canonical and `file_name` is confined to it.
+fn write_atomic(directory: &Path, file_name: &str, bytes: &[u8]) -> io::Result<()> {
+    let directory = std::fs::canonicalize(directory)?;
+    let path = confined_file(&directory, file_name)?;
+    let temporary = temporary_sibling(&path)?;
     std::fs::write(&temporary, bytes)?;
-    if let Err(error) = std::fs::rename(&temporary, path) {
+    if let Err(error) = std::fs::rename(&temporary, &path) {
         let _ = std::fs::remove_file(&temporary);
         return Err(error);
     }
@@ -192,10 +306,24 @@ fn is_stale(path: &Path, now: SystemTime) -> bool {
         .is_some_and(|age| age >= STALE_TEMPORARY_AGE)
 }
 
-/// Remove `path` when it exists. Returns whether a file was removed; failures
-/// other than "not found" are logged.
-fn remove_if_present(path: &Path) -> bool {
-    match std::fs::remove_file(path) {
+/// Remove `file_name` under `directory` when it exists. The directory is
+/// canonicalised and the file name is confined to it before the delete.
+/// Returns whether a file was removed; failures other than "not found" are
+/// logged (an invalid name is one of them, and is logged too).
+fn remove_if_present(directory: &Path, file_name: &str) -> bool {
+    let path = match std::fs::canonicalize(directory)
+        .and_then(|directory| confined_file(&directory, file_name))
+    {
+        Ok(path) => path,
+        Err(error) => {
+            warn!(
+                target: "thumbnail",
+                "[THUMBNAIL] cannot delete {file_name}: {error}"
+            );
+            return false;
+        }
+    };
+    match std::fs::remove_file(&path) {
         Ok(()) => true,
         Err(error) if error.kind() == io::ErrorKind::NotFound => false,
         Err(error) => {
@@ -453,5 +581,149 @@ mod tests {
             store.raw_path_for(book),
             PathBuf::from(format!("/srv/thumbs/{book}.raw"))
         );
+    }
+
+    // -----------------------------------------------------------------------
+    // Path confinement (CodeQL `rust/path-injection`)
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn validate_directory_rejects_relative_parent_and_root_paths() {
+        for dir in ["thumbs", ".", "thumbs/../other", "/srv/../etc", "/"] {
+            assert!(
+                validate_directory(Path::new(dir)).is_err(),
+                "{dir} must be rejected"
+            );
+        }
+        assert!(validate_directory(Path::new("/srv/thumbs")).is_ok());
+    }
+
+    #[test]
+    fn validate_directory_rejects_a_regular_file() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("thumbs");
+        std::fs::write(&file, b"x").unwrap();
+
+        assert!(validate_directory(&file).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn publish_refuses_a_configured_directory_replaced_by_a_symlink() {
+        let root = tempfile::tempdir().unwrap();
+        let real = root.path().join("real");
+        let link = root.path().join("thumbs");
+        std::fs::create_dir(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let store = store(&link, ThumbnailFormat::Webp);
+        let thumbnail = EncodedThumbnail {
+            bytes: b"bytes".to_vec(),
+            ext: ThumbnailExt::Webp,
+        };
+
+        assert!(store.publish(Uuid::new_v4(), &thumbnail).is_err());
+        assert!(
+            files(&real).is_empty(),
+            "nothing may be written through the link"
+        );
+    }
+
+    #[test]
+    fn publish_refuses_a_parent_dir_component_in_the_configured_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let nested = root.path().join("thumbs");
+        std::fs::create_dir(&nested).unwrap();
+        let escaping = nested.join("..").join("elsewhere");
+
+        let store = store(&escaping, ThumbnailFormat::Webp);
+        let thumbnail = EncodedThumbnail {
+            bytes: b"bytes".to_vec(),
+            ext: ThumbnailExt::Webp,
+        };
+
+        assert!(store.publish(Uuid::new_v4(), &thumbnail).is_err());
+        assert!(!root.path().join("elsewhere").exists());
+    }
+
+    #[test]
+    fn publish_raw_refuses_a_raw_page_outside_the_store() {
+        let store_root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let store = store(store_root.path(), ThumbnailFormat::Webp);
+        let book = Uuid::new_v4();
+        let outside = other.path().join(format!("{book}.raw"));
+        std::fs::write(&outside, png_bytes(600, 800)).unwrap();
+
+        let error = store.publish_raw(book, &outside).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .contains("outside the thumbnail directory"),
+            "unexpected error: {error}"
+        );
+        assert!(outside.exists(), "the foreign raw page is not deleted");
+    }
+
+    #[test]
+    fn publish_raw_refuses_a_parent_dir_traversal() {
+        let root = tempfile::tempdir().unwrap();
+        let store = store(&root.path().join("thumbs"), ThumbnailFormat::Webp);
+        let book = Uuid::new_v4();
+        std::fs::create_dir_all(root.path().join("thumbs")).unwrap();
+        let outside = root.path().join(format!("{book}.raw"));
+        std::fs::write(&outside, png_bytes(600, 800)).unwrap();
+
+        let traversal = root
+            .path()
+            .join("thumbs")
+            .join("..")
+            .join(format!("{book}.raw"));
+
+        assert!(store.publish_raw(book, &traversal).is_err());
+        assert!(outside.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn publish_raw_refuses_a_symlinked_raw_page_pointing_outside() {
+        let root = tempfile::tempdir().unwrap();
+        let store = store(&root.path().join("thumbs"), ThumbnailFormat::Webp);
+        let book = Uuid::new_v4();
+        std::fs::create_dir_all(root.path().join("thumbs")).unwrap();
+        let outside = root.path().join(format!("{book}.raw"));
+        std::fs::write(&outside, png_bytes(600, 800)).unwrap();
+        let link = root.path().join("thumbs").join(format!("{book}.raw"));
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+        assert!(store.publish_raw(book, &link).is_err());
+        assert!(outside.exists(), "the target of the link is untouched");
+    }
+
+    #[test]
+    fn confined_file_accepts_a_plain_name_only() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = std::fs::canonicalize(root.path()).unwrap();
+        let book = Uuid::new_v4();
+
+        for name in [format!("{book}.webp"), format!("{book}.raw")] {
+            let path = confined_file(&directory, &name).unwrap();
+            assert_eq!(path.parent(), Some(directory.as_path()));
+        }
+        for name in [
+            "".to_string(),
+            ".".to_string(),
+            "..".to_string(),
+            format!("../{book}.webp"),
+            format!("/{book}.webp"),
+            format!("nested/{book}.webp"),
+            format!("nested\\{book}.webp"),
+        ] {
+            assert!(
+                confined_file(&directory, &name).is_err(),
+                "{name} must be rejected"
+            );
+        }
     }
 }

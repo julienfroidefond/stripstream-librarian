@@ -16,4 +16,4 @@ mod store;
 pub use decode::{fast_jpeg_decode, FastJpeg};
 pub use encode::{EncodedThumbnail, ThumbnailExt};
 pub use settings::{ThumbnailFormat, ThumbnailSettings, DEFAULT_DIRECTORY, SETTINGS_KEY};
-pub use store::ThumbnailStore;
+pub use store::{validate_directory, ThumbnailStore};

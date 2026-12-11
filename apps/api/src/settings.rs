@@ -205,6 +205,7 @@ async fn preserve_secrets(
 async fn validate_setting(state: &AppState, key: &str, value: &Value) -> Result<(), ApiError> {
     match key {
         LIMITS_KEY => validate_limits(value),
+        "thumbnail" => validate_thumbnail(value, &state.library_root),
         "cache" => {
             // Fail closed: without the configured thumbnail directory, a cache
             // directory covering it could not be refused.
@@ -221,6 +222,42 @@ fn validate_limits(value: &Value) -> Result<(), ApiError> {
         let messages: Vec<String> = errors.iter().map(ToString::to_string).collect();
         ApiError::bad_request(messages.join("; "))
     })
+}
+
+/// `thumbnail.directory` is the root of every thumbnail write and delete
+/// (`ThumbnailStore`). It must be a concrete absolute directory, outside the
+/// libraries and the system roots, so a hostile setting cannot redirect the
+/// store to an arbitrary location (CodeQL `rust/path-injection`).
+fn validate_thumbnail(
+    value: &Value,
+    library_root: &stripstream_core::paths::LibraryRoot,
+) -> Result<(), ApiError> {
+    let Some(directory) = value.get("directory") else {
+        return Ok(());
+    };
+    let directory = directory
+        .as_str()
+        .ok_or_else(|| ApiError::bad_request("thumbnail.directory must be a string"))?;
+    let path = FsPath::new(directory.trim());
+
+    stripstream_thumbnails::validate_directory(path)
+        .map_err(|error| ApiError::bad_request(format!("thumbnail.directory {error}")))?;
+
+    let normalized = normalize_lexically(path);
+    const SYSTEM_ROOTS: &[&str] = &[
+        "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/sbin", "/sys", "/usr",
+    ];
+    if SYSTEM_ROOTS
+        .iter()
+        .map(FsPath::new)
+        .chain([library_root.local_root()])
+        .any(|root| normalized.starts_with(root))
+    {
+        return Err(ApiError::bad_request(
+            "thumbnail.directory must be outside the library and system directories",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_cache(

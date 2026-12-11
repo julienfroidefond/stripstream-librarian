@@ -41,6 +41,7 @@ fn test_library_root() -> stripstream_core::paths::LibraryRoot {
 fn validate_setting(key: &str, value: &Value) -> Result<(), ApiError> {
     match key {
         "limits" => super::validate_limits(value),
+        "thumbnail" => super::validate_thumbnail(value, &test_library_root()),
         "cache" => super::validate_cache(
             value,
             &test_library_root(),
@@ -901,6 +902,81 @@ fn is_safe_cache_directory_protects_the_thumbnail_store() {
     assert!(!is_safe_cache_directory("/srv/thumbs/cache"));
     assert!(!is_safe_cache_directory("/data/thumbnails"));
     assert!(is_safe_cache_directory("/srv/cache"));
+}
+
+// ---------------------------------------------------------------------------
+// thumbnail directory validation (CodeQL `rust/path-injection`)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn validate_thumbnail_rejects_relative_parent_and_system_directories() {
+    for dir in [
+        "thumbs",
+        "",
+        "/",
+        "/etc",
+        "/usr/bin",
+        "/data/../etc",
+        "/libraries/thumbs",
+    ] {
+        let err = expect_err(validate_setting("thumbnail", &json!({ "directory": dir })));
+        assert_eq!(
+            err.status,
+            StatusCode::BAD_REQUEST,
+            "expected {dir} to be rejected"
+        );
+    }
+}
+
+#[test]
+fn validate_thumbnail_rejects_a_non_string_directory() {
+    let err = expect_err(validate_setting("thumbnail", &json!({ "directory": 42 })));
+    assert_eq!(err.status, StatusCode::BAD_REQUEST);
+}
+
+#[test]
+fn validate_thumbnail_accepts_the_default_and_a_temp_directory() {
+    assert!(validate_setting("thumbnail", &json!({ "directory": "/data/thumbnails" })).is_ok());
+
+    let dir = TempDir::new().unwrap();
+    let dir = dir.path().to_string_lossy().to_string();
+    assert!(validate_setting("thumbnail", &json!({ "directory": dir })).is_ok());
+}
+
+#[test]
+fn validate_thumbnail_accepts_a_value_without_a_directory() {
+    assert!(validate_setting("thumbnail", &json!({ "width": 200 })).is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn validate_thumbnail_rejects_a_symlinked_directory() {
+    let root = TempDir::new().unwrap();
+    let real = root.path().join("real");
+    let link = root.path().join("thumbs");
+    std::fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    let err = expect_err(validate_setting(
+        "thumbnail",
+        &json!({ "directory": link.to_string_lossy() }),
+    ));
+
+    assert_eq!(err.status, StatusCode::BAD_REQUEST);
+}
+
+#[test]
+fn validate_thumbnail_rejects_a_regular_file() {
+    let root = TempDir::new().unwrap();
+    let file = root.path().join("thumbs");
+    std::fs::write(&file, b"x").unwrap();
+
+    let err = expect_err(validate_setting(
+        "thumbnail",
+        &json!({ "directory": file.to_string_lossy() }),
+    ));
+
+    assert_eq!(err.status, StatusCode::BAD_REQUEST);
 }
 
 // ---------------------------------------------------------------------------

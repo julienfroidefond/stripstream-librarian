@@ -1211,12 +1211,50 @@ pub(super) fn should_clean_sources(outcome: ImportOutcome) -> bool {
 /// The staging directory of a download (`/downloads/sl-{id}`, remapped), when
 /// it is a real directory strictly inside the downloads root.
 fn staging_dir(torrent_id: Uuid) -> Option<std::path::PathBuf> {
-    let downloads_root = remap_downloads_path("/downloads");
     let category_dir = remap_downloads_path(&format!("/downloads/sl-{torrent_id}"));
-    let category_p = std::path::PathBuf::from(category_dir);
-    let downloads_p = std::path::Path::new(&downloads_root);
-    (category_p.is_dir() && category_p != downloads_p && category_p.starts_with(downloads_p))
-        .then_some(category_p)
+    confined_staging_dir(std::path::Path::new(&category_dir))
+}
+
+/// Canonicalise `path` and keep it only when it is a real directory whose
+/// parent is the canonical downloads root. Shared by the initial resolution
+/// and the check right before `remove_dir_all`, so the delete target is always
+/// confined (CodeQL `rust/path-injection`).
+fn confined_staging_dir(path: &FsPath) -> Option<std::path::PathBuf> {
+    let root = canonical_downloads_root()?;
+    confined_under_root(path, &root)
+}
+
+/// Identity check right before the delete: a real (non symlink) directory
+/// whose canonical name is exactly `sl-<torrent_id>`. `staging_dir` already
+/// confined the path to the downloads root; this catches a directory replaced
+/// by a symlink or renamed after resolution.
+fn staging_target(path: &FsPath, torrent_id: Uuid) -> Option<std::path::PathBuf> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return None;
+    }
+    let canonical = std::fs::canonicalize(path).ok()?;
+    let expected = format!("sl-{torrent_id}");
+    (canonical.file_name() == Some(std::ffi::OsStr::new(&expected))).then_some(canonical)
+}
+
+/// [`confined_staging_dir`] against an explicit canonical root, so the rule is
+/// testable without the `DOWNLOADS_PATH` environment variable.
+fn confined_under_root(path: &FsPath, root: &FsPath) -> Option<std::path::PathBuf> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return None;
+    }
+    let canonical = std::fs::canonicalize(path).ok()?;
+    (canonical.parent() == Some(root) && canonical.starts_with(root)).then_some(canonical)
+}
+
+/// The configured downloads root (`DOWNLOADS_PATH`, default `/downloads`),
+/// canonicalised. `None` when it does not exist.
+fn canonical_downloads_root() -> Option<std::path::PathBuf> {
+    let root = remap_downloads_path("/downloads");
+    let canonical = std::fs::canonicalize(&root).ok()?;
+    canonical.is_dir().then_some(canonical)
 }
 
 /// What a download left behind, as the cleanup paths know it.
@@ -1286,6 +1324,16 @@ async fn release_sources(
         );
         return;
     }
+    // Re-check right before the delete: the directory resolved earlier may
+    // have been replaced by a symlink or renamed out of the staging name.
+    let Some(dir) = staging_target(&dir, target.torrent_id) else {
+        warn!(
+            "{log_prefix} Refusing to clean up {}: no longer the staging directory of {tid}",
+            dir.display(),
+            tid = target.torrent_id
+        );
+        return;
+    };
     match tokio::fs::remove_dir_all(&dir).await {
         Ok(()) => info!(
             "{log_prefix} Cleaned up category directory: {}",
@@ -1497,5 +1545,156 @@ mod content_path_tests {
     fn restarts_alldebrid_when_cleaned_source_is_missing() {
         assert!(should_restart_missing_alldebrid_source("alldebrid"));
         assert!(!should_restart_missing_alldebrid_source("qbittorrent"));
+    }
+}
+
+/// Confinement of the staging directory removed by [`release_sources`]
+/// (CodeQL `rust/path-injection`), against an explicit canonical root.
+#[cfg(test)]
+mod staging_dir_tests {
+    use super::*;
+
+    fn temp_root() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
+    fn canonical(dir: &FsPath) -> std::path::PathBuf {
+        std::fs::canonicalize(dir).unwrap()
+    }
+
+    #[test]
+    fn accepts_a_real_directory_directly_under_the_root() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let staging = root.join("sl-1234");
+        std::fs::create_dir(&staging).unwrap();
+
+        assert_eq!(confined_under_root(&staging, &root), Some(staging));
+    }
+
+    #[test]
+    fn rejects_the_root_itself() {
+        let root = temp_root();
+        let root = canonical(root.path());
+
+        assert_eq!(confined_under_root(&root, &root), None);
+    }
+
+    #[test]
+    fn rejects_a_directory_outside_the_root() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let elsewhere = temp_root().keep();
+        let elsewhere = canonical(&elsewhere);
+
+        assert_eq!(confined_under_root(&elsewhere, &root), None);
+    }
+
+    #[test]
+    fn rejects_a_parent_dir_traversal() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        std::fs::create_dir(root.join("sl-1234")).unwrap();
+
+        let traversal = root.join("sl-1234").join("..").join("..");
+        assert_eq!(confined_under_root(&traversal, &root), None);
+    }
+
+    #[test]
+    fn rejects_nested_directories() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let nested = root.join("sl-1234").join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+
+        assert_eq!(confined_under_root(&nested, &root), None);
+    }
+
+    #[test]
+    fn rejects_a_regular_file() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let file = root.join("sl-1234");
+        std::fs::write(&file, b"x").unwrap();
+
+        assert_eq!(confined_under_root(&file, &root), None);
+    }
+
+    #[test]
+    fn rejects_a_missing_directory() {
+        let root = temp_root();
+        let root = canonical(root.path());
+
+        assert_eq!(confined_under_root(&root.join("sl-missing"), &root), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_symlink_to_a_directory_outside_the_root() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let outside = temp_root().keep();
+        let outside = canonical(&outside);
+        let link = root.join("sl-1234");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+        assert_eq!(confined_under_root(&link, &root), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_symlink_to_a_directory_inside_the_root() {
+        let root = temp_root();
+        let root = canonical(root.path());
+        let real = root.join("sl-real");
+        std::fs::create_dir(&real).unwrap();
+        let link = root.join("sl-1234");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        assert_eq!(confined_under_root(&link, &root), None);
+    }
+
+    #[test]
+    fn staging_target_accepts_the_staging_directory_of_the_torrent() {
+        let root = temp_root();
+        let torrent_id = Uuid::new_v4();
+        let staging = root.path().join(format!("sl-{torrent_id}"));
+        std::fs::create_dir(&staging).unwrap();
+        let staging = canonical(&staging);
+
+        assert_eq!(staging_target(&staging, torrent_id), Some(staging));
+    }
+
+    #[test]
+    fn staging_target_rejects_another_directory_name() {
+        let root = temp_root();
+        let torrent_id = Uuid::new_v4();
+        let other = root.path().join(format!("sl-{}", Uuid::new_v4()));
+        std::fs::create_dir(&other).unwrap();
+
+        assert_eq!(staging_target(&other, torrent_id), None);
+        assert_eq!(staging_target(root.path(), torrent_id), None);
+    }
+
+    #[test]
+    fn staging_target_rejects_a_regular_file() {
+        let root = temp_root();
+        let torrent_id = Uuid::new_v4();
+        let file = root.path().join(format!("sl-{torrent_id}"));
+        std::fs::write(&file, b"x").unwrap();
+
+        assert_eq!(staging_target(&file, torrent_id), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staging_target_rejects_a_symlink_named_like_the_staging_directory() {
+        let root = temp_root();
+        let torrent_id = Uuid::new_v4();
+        let outside = temp_root().keep();
+        let link = root.path().join(format!("sl-{torrent_id}"));
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+        assert_eq!(staging_target(&link, torrent_id), None);
     }
 }

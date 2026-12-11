@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, type Page } from "@playwright/test";
 
 /** Unique per-run name so parallel workers never collide. */
 export function uniqueName(prefix: string): string {
-  const random = Math.random().toString(36).slice(2, 8);
+  const random = randomUUID().slice(0, 8);
   return `${prefix}-${Date.now().toString(36)}-${random}`;
 }
 
