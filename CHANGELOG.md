@@ -4,6 +4,21 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.204 — 2026-12-11
+
+<details>
+<summary>Maintenance (7)</summary>
+
+- **deps** — bump lukemathwalker/cargo-chef in /apps/api ([#354](https://github.com/julienfroidefond/stripstream-librarian/pull/354))
+- **deps** — bump astro in /apps/docs in the docs-non-major group ([#355](https://github.com/julienfroidefond/stripstream-librarian/pull/355))
+- **deps** — bump the backoffice-non-major group across 1 directory with 7 updates ([#346](https://github.com/julienfroidefond/stripstream-librarian/pull/346))
+- **deps** — bump sha2 from 0.11.2 to 0.11.3 ([#344](https://github.com/julienfroidefond/stripstream-librarian/pull/344))
+- **deps** — bump serde_json ([#357](https://github.com/julienfroidefond/stripstream-librarian/pull/357))
+- **deps** — bump pdfium-render from 0.9.6 to 0.9.7 ([#358](https://github.com/julienfroidefond/stripstream-librarian/pull/358))
+- **deps** — bump lopdf from 0.47.0 to 0.48.0 ([#356](https://github.com/julienfroidefond/stripstream-librarian/pull/356))
+
+</details>
+
 ## v3.32.203 — 2026-12-11
 
 ### Corrections
