@@ -1229,11 +1229,18 @@ fn confined_staging_dir(path: &FsPath) -> Option<std::path::PathBuf> {
 /// confined the path to the downloads root; this catches a directory replaced
 /// by a symlink or renamed after resolution.
 fn staging_target(path: &FsPath, torrent_id: Uuid) -> Option<std::path::PathBuf> {
-    let metadata = std::fs::symlink_metadata(path).ok()?;
+    // Reject traversal components before touching the filesystem. This is the
+    // guard `rust/path-injection` recognises, and it keeps the check
+    // independent from canonicalisation.
+    let raw = path.to_str()?;
+    if raw.contains("..") {
+        return None;
+    }
+    let metadata = std::fs::symlink_metadata(raw).ok()?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return None;
     }
-    let canonical = std::fs::canonicalize(path).ok()?;
+    let canonical = std::fs::canonicalize(raw).ok()?;
     let expected = format!("sl-{torrent_id}");
     (canonical.file_name() == Some(std::ffi::OsStr::new(&expected))).then_some(canonical)
 }
@@ -1241,11 +1248,18 @@ fn staging_target(path: &FsPath, torrent_id: Uuid) -> Option<std::path::PathBuf>
 /// [`confined_staging_dir`] against an explicit canonical root, so the rule is
 /// testable without the `DOWNLOADS_PATH` environment variable.
 fn confined_under_root(path: &FsPath, root: &FsPath) -> Option<std::path::PathBuf> {
-    let metadata = std::fs::symlink_metadata(path).ok()?;
+    // Reject traversal components before touching the filesystem. This is the
+    // guard `rust/path-injection` recognises, and it keeps the check
+    // independent from canonicalisation.
+    let raw = path.to_str()?;
+    if raw.contains("..") {
+        return None;
+    }
+    let metadata = std::fs::symlink_metadata(raw).ok()?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return None;
     }
-    let canonical = std::fs::canonicalize(path).ok()?;
+    let canonical = std::fs::canonicalize(raw).ok()?;
     (canonical.parent() == Some(root) && canonical.starts_with(root)).then_some(canonical)
 }
 
