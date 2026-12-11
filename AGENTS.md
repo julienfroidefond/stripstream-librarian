@@ -198,7 +198,10 @@ quality 80, `/data/thumbnails`). No `THUMBNAIL_*` environment variable is read. 
 owns the `<directory>/<book_id>.<webp|jpg|png>` layout (`path_for`, `book_id_of`), `encode`,
 atomic `publish` (temp file + rename, drops the other formats), `stage_raw` / `publish_raw`
 (indexer `.raw` pages), `purge` and `purge_orphans`. `fast_jpeg_decode` is the shared DCT-scaled
-decoder. Never write, name or delete a thumbnail file outside this crate.
+decoder. Never write, name or delete a thumbnail file outside this crate. The store confines every
+path: `validate_directory` (used again by the API setting validator) requires a concrete absolute
+directory, without `..` and not a symlinked leaf; each file name goes through `confined_file` under
+the canonical directory before a write or a delete.
 
 ### Metadata Sync (`apps/api/src/metadata/shared_sync.rs`)
 

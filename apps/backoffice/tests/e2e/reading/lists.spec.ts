@@ -21,7 +21,7 @@ test.describe("listes de lecture — cycle de vie", () => {
     page,
   }) => {
     const series = await createMetadataSeries({ name: uniqueName("E2E reading list series") });
-    const name = `e2e-list-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const name = uniqueName("e2e-list");
     page.on("dialog", (dialog) => dialog.accept());
 
     try {

@@ -63,6 +63,10 @@ Trois cartes :
 Un format de miniature **original** conserve la première page telle quelle (pas de réencodage) :
 plus fidèle, mais potentiellement beaucoup plus volumineux. Changez le répertoire du cache ou des
 miniatures seulement vers un chemin monté et accessible par le conteneur.
+
+Le répertoire des miniatures est validé à l'enregistrement : il doit être un chemin **absolu**
+réel (pas de lien symbolique sur le répertoire lui-même, pas de `..`), hors des bibliothèques et
+des répertoires système. Sinon la sauvegarde est refusée (`400`).
 :::
 
 ## Outils de téléchargement
