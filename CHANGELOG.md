@@ -4,6 +4,19 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.203 — 2026-12-11
+
+### Corrections
+
+- **security** — confine thumbnail and staging paths ([#360](https://github.com/julienfroidefond/stripstream-librarian/pull/360))
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **security** — patch minimatch in backoffice ([#359](https://github.com/julienfroidefond/stripstream-librarian/pull/359))
+
+</details>
+
 ## v3.32.202 — 2026-12-06
 
 ### Nouveautés
