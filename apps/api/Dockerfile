@@ -8,7 +8,7 @@
 #   - api      → /usr/local/bin/api + sqlx-cli
 #   - indexer  → /usr/local/bin/indexer
 
-FROM lukemathwalker/cargo-chef:latest-rust-1-bookworm@sha256:b2251c6d66e8d66bc4d6c202224aa30168a29d58f862fe3cf3205384ace6a0b8 AS chef
+FROM lukemathwalker/cargo-chef:latest-rust-1-bookworm@sha256:fc04067c9b19eb7da7e5055327fcdb050cf8802ea653ded9b68c59708033f8a5 AS chef
 WORKDIR /app
 
 # ─── Planner: compute dependency recipe ──────────────────────────────────────
