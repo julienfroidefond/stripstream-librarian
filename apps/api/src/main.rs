@@ -168,6 +168,10 @@ async fn main() -> anyhow::Result<()> {
             "/series/{series_id}/rename-books",
             axum::routing::post(books::rename_books),
         )
+        .route(
+            "/series/{series_id}/min-age",
+            axum::routing::put(series::set_series_min_age),
+        )
         .route("/series/create", axum::routing::post(series::create_series))
         .route(
             "/series/{series_id}/merge",

@@ -98,11 +98,11 @@ Voir aussi la [vue d'ensemble des téléchargements](/downloads/overview/).
 
 ## IAG
 
-Configuration de l'IA de suggestion de genres et de listes de lecture : endpoint OpenAI-compatible,
-clé API, modèle, nombre maximum de tags et prompts. Deux interrupteurs indépendants activent la
-proposition de genres et la proposition de listes de lecture ; les deux fonctionnalités partagent
-l'endpoint, la clé et le modèle. Voir [Genres](/series/genres/) et
-[Listes de lecture](/series/reading-lists/).
+Configuration de l'IA de suggestion de genres, d'âge minimum et de listes de lecture : endpoint
+OpenAI-compatible, clé API, modèle, nombre maximum de tags et prompts. Deux interrupteurs
+indépendants activent la proposition de genres (avec l'âge minimum conseillé) et la proposition de
+listes de lecture ; les deux fonctionnalités partagent l'endpoint, la clé et le modèle. Voir
+[Genres](/series/genres/) et [Listes de lecture](/series/reading-lists/).
 
 ## Statut de lecture
 

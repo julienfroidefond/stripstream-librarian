@@ -84,12 +84,14 @@ test.describe("genres — actions de l'atelier", () => {
       await page.route("**/api/genres/ai-suggest", async (route) => {
         await route.fulfill({
           json: {
-            suggestions: [{ series_id: second.seriesId, name: second.name, tags: [aiGenre] }],
+            suggestions: [
+              { series_id: second.seriesId, name: second.name, tags: [aiGenre], min_age: 12 },
+            ],
           },
         });
       });
       await page.getByRole("button", { name: "Suggest for 1 series", exact: true }).click();
-      await expect(page.getByText("Tag suggestions", { exact: true })).toBeVisible();
+      await expect(page.getByText("Tag and age suggestions", { exact: true })).toBeVisible();
       const applyReload = browseResponse(
         page,
         params => params.get("untagged") === "true" && params.get("q") === token,
@@ -100,8 +102,18 @@ test.describe("genres — actions de l'atelier", () => {
       await expect
         .poll(async () => (await getSeriesMetadata(second.seriesId)).genres)
         .toContain(aiGenre);
-      await expect(page.getByText("Tag suggestions", { exact: true })).toHaveCount(0);
       await applyReload;
+      await expect(page.getByText("Tag and age suggestions", { exact: true })).toBeVisible();
+      const applyAgeReload = browseResponse(
+        page,
+        params => params.get("untagged") === "true" && params.get("q") === token,
+      );
+      await page.getByRole("button", { name: /^12\+/ }).click();
+      await expect
+        .poll(async () => (await getSeriesMetadata(second.seriesId)).min_age)
+        .toBe(12);
+      await expect(page.getByText("Tag and age suggestions", { exact: true })).toHaveCount(0);
+      await applyAgeReload;
     } finally {
       await removeMetadataSeries(first);
       await removeMetadataSeries(second);

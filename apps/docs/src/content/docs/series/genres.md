@@ -28,7 +28,7 @@ Sur la page détail d'une série, les genres sont modifiables directement dans l
 
 ### Propositions par IAG
 
-Dans **Paramètres → IAG**, configurez l'endpoint OpenAI-compatible, la clé API, le modèle et le prompt (OpenRouter est préconfiguré). Sélectionnez les séries à analyser puis lancez les propositions. L'IAG choisit uniquement parmi les genres déjà existants ; aucun nouveau genre ne peut être créé par cette fonctionnalité. Les suggestions sont regroupées dans une zone de révision par série et doivent être affectées individuellement : aucune modification n'est appliquée automatiquement.
+Dans **Paramètres → IAG**, configurez l'endpoint OpenAI-compatible, la clé API, le modèle et le prompt (OpenRouter est préconfiguré). Sélectionnez les séries à analyser puis lancez les propositions. L'IAG choisit uniquement parmi les genres déjà existants ; aucun nouveau genre ne peut être créé par cette fonctionnalité. Il propose aussi un **âge minimum conseillé** par série (échelle 0, 6, 12, 16, 18 ; 0 = tout public). Les suggestions sont regroupées dans une zone de révision par série et doivent être affectées individuellement : aucune modification n'est appliquée automatiquement. Appliquer un âge suggéré passe par `PUT /series/{series_id}/min-age` et respecte le plancher du tag `🔞 Mature` (16 ans minimum).
 
 Le prompt par défaut autorise les connaissances générales fiables pour les titres connus, même lorsque leurs métadonnées sont limitées. Les séries qui ne peuvent pas être identifiées avec confiance sont omises. Lors de la mise à jour, seul l’ancien prompt par défaut est remplacé ; les prompts personnalisés et les autres paramètres IAG sont conservés.
 
@@ -51,7 +51,8 @@ Les genres locaux sont la source de vérité : un rafraîchissement ne les écra
 | `POST` | `/genres/assign` | Assigne un genre à une liste de séries (bulk) |
 | `GET` | `/genres/browse` | Séries filtrées (genres ET, exclusions, bibliothèques, sans genre, nom) paginées + facettes |
 | `GET` | `/genres/untagged-series` | Séries sans aucun genre (max 500) |
-| `POST` | `/genres/ai-suggest` | Propose des tags pour 1 à 25 séries sans modifier les données |
+| `POST` | `/genres/ai-suggest` | Propose des tags et un âge minimum pour 1 à 25 séries sans modifier les données |
+| `PUT` | `/series/{series_id}/min-age` | Définit (ou efface) l'âge minimum conseillé d'une série (`{ "min_age": 12 }` ou `null`) |
 
 `GET /genres/browse` accepte `genres`, `exclude` et `library_ids` répétables, `untagged=true`, `q`, `page` (1 000 000 max, 400 au-delà) et `limit` (100 par défaut, 500 max) ; il renvoie `{ items, total, page, limit, facets: { genres, untagged, total } }`, les facettes ne dépendant que de `library_ids`. `GET /genres` et `GET /genres/untagged-series` acceptent le paramètre `library_id` (UUID) pour filtrer à une bibliothèque donnée. `GET /genres/untagged-series`, `GET /series` et `GET /libraries/{library_id}/series` acceptent aussi `q` pour filtrer par nom de série (recherche partielle, insensible à la casse et aux accents).
 :::

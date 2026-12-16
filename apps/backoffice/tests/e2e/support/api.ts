@@ -43,6 +43,7 @@ export type SeriesMetadataSummary = {
   description: string | null;
   publishers: string[];
   start_year: number | null;
+  min_age: number | null;
   total_volumes: number | null;
   status: string | null;
   book_author: string | null;

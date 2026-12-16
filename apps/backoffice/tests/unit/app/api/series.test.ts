@@ -27,6 +27,7 @@ import { PATCH as patchSeries, DELETE as deleteSeries } from "@/app/api/series/[
 import { GET as getSeriesMetadata } from "@/app/api/series/[seriesId]/metadata/route";
 import { POST as mergeSeries } from "@/app/api/series/[seriesId]/merge/route";
 import { PUT as putRating, DELETE as deleteRating } from "@/app/api/series/[seriesId]/rating/route";
+import { PUT as putMinAge } from "@/app/api/series/[seriesId]/min-age/route";
 import { PUT as putShelf, DELETE as deleteShelf } from "@/app/api/series/[seriesId]/shelf/route";
 import { POST as renameBooks } from "@/app/api/series/[seriesId]/rename-books/route";
 import {
@@ -455,6 +456,35 @@ describe("/api/series", () => {
     expect(mockApi).toHaveBeenCalledWith("/series/s1/shelf", expect.objectContaining({ method: "DELETE" }));
     expect(mockRevalidateTag).toHaveBeenCalledWith("series:s1", { expire: 0 });
     expect(res.status).toBe(204);
+  });
+
+  it("PUT min-age forwards the body and invalidates the series", async () => {
+    mockApi.mockResolvedValue({ min_age: 16 });
+    const res = await putMinAge(
+      jsonRequest("/api/series/s1/min-age", { method: "PUT", body: { min_age: 12 } }),
+      routeCtx({ seriesId: "s1" })
+    );
+    expect(mockApi).toHaveBeenCalledWith("/series/s1/min-age", {
+      method: "PUT",
+      body: JSON.stringify({ min_age: 12 }),
+    });
+    expect(mockRevalidateTag).toHaveBeenCalledWith("series", { expire: 0 });
+    expect(mockRevalidateTag).toHaveBeenCalledWith("series:s1", { expire: 0 });
+    expect(mockRevalidateTag).toHaveBeenCalledWith("metadata-gaps", { expire: 0 });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/genres");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/series");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ min_age: 16 });
+  });
+
+  it("PUT min-age returns 500 on error", async () => {
+    mockApi.mockRejectedValue(new Error("bad"));
+    expect(
+      (await putMinAge(
+        jsonRequest("/api/series/s1/min-age", { method: "PUT", body: { min_age: 12 } }),
+        routeCtx({ seriesId: "s1" })
+      )).status
+    ).toBe(500);
   });
 
   it("PUT shelf returns 500 on error", async () => {

@@ -1,20 +1,21 @@
 /**
  * Write seam for the genre workshop (rename / delete / assign / AI tag).
  *
- * The genres page writes four times: it renames a genre, deletes one, assigns
- * a genre to the selected series and applies an AI-suggested tag. Each workflow
- * used to replay the same `setBusy(true)` / try / reload / toast / finally
- * skeleton and share one global `busy` flag, so renaming one genre blocked the
- * assignment of another and the concurrency rules were only covered by an
- * end-to-end spec.
+ * The genres page writes five times: it renames a genre, deletes one, assigns
+ * a genre to the selected series, applies an AI-suggested tag and applies an
+ * AI-suggested minimum age. Each workflow used to replay the same
+ * `setBusy(true)` / try / reload / toast / finally skeleton and share one
+ * global `busy` flag, so renaming one genre blocked the assignment of another
+ * and the concurrency rules were only covered by an end-to-end spec.
  *
  * This module owns that protocol, framework-free:
  *
- * - one write vocabulary (`GenreWrite`) routed to `browserApi.genres`;
- * - the **subject** of a write is the genre name (the API writes per genre):
- *   distinct genres run in parallel, writes on one genre are serialised, and an
- *   identical write (same verb, same arguments, sorted series ids) is coalesced
- *   onto the in-flight request;
+ * - one write vocabulary (`GenreWrite`) routed to the browser API;
+ * - the **subject** of a genre write is the genre name (the API writes per
+ *   genre), and the subject of an age write is the series' own age key:
+ *   distinct subjects run in parallel, writes on one subject are serialised,
+ *   and an identical write (same verb, same arguments, sorted series ids) is
+ *   coalesced onto the in-flight request;
  * - `busy(genre)` is true from the call until every write on that genre has
  *   settled, **including** the caller's optional aftermath;
  * - one failure policy: the write resolves `false`, `onError` surfaces the
@@ -27,13 +28,24 @@ export type GenreWrite =
   | { readonly type: "rename"; readonly from: string; readonly to: string }
   | { readonly type: "delete"; readonly name: string }
   | { readonly type: "assign"; readonly genre: string; readonly seriesIds: readonly string[] }
-  | { readonly type: "applySuggestion"; readonly genre: string; readonly seriesId: string };
+  | { readonly type: "applySuggestion"; readonly genre: string; readonly seriesId: string }
+  | {
+      readonly type: "applyAgeSuggestion";
+      readonly seriesId: string;
+      readonly minAge: number;
+    };
 
-/** The slice of `browserApi.genres` the store writes through. */
+/** Subject key of a minimum-age write (its own queue, not a genre name). */
+export function minAgeSubject(seriesId: string): string {
+  return `min-age\u0000${seriesId}`;
+}
+
+/** The slice of the browser API the store writes through. */
 export interface GenreActionsApi {
   rename(oldName: string, newName: string): Promise<void>;
   remove(name: string): Promise<void>;
   assign(genre: string, seriesIds: string[]): Promise<void>;
+  setMinAge(seriesId: string, minAge: number): Promise<unknown>;
 }
 
 export interface GenreActionStoreOptions {
@@ -80,6 +92,8 @@ function writeKey(write: GenreWrite): string {
       return `assign\u0000${write.genre}\u0000${[...write.seriesIds].sort().join("\u0001")}`;
     case "applySuggestion":
       return `applySuggestion\u0000${write.genre}\u0000${write.seriesId}`;
+    case "applyAgeSuggestion":
+      return `applyAgeSuggestion\u0000${write.seriesId}\u0000${write.minAge}`;
   }
 }
 
@@ -93,6 +107,8 @@ function subjectOf(write: GenreWrite): string {
     case "assign":
     case "applySuggestion":
       return write.genre;
+    case "applyAgeSuggestion":
+      return minAgeSubject(write.seriesId);
   }
 }
 
@@ -138,6 +154,9 @@ export function createGenreActionStore({
           break;
         case "applySuggestion":
           await api.assign(write.genre, [write.seriesId]);
+          break;
+        case "applyAgeSuggestion":
+          await api.setMinAge(write.seriesId, write.minAge);
           break;
       }
     } catch (error) {

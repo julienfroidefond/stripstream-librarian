@@ -26,6 +26,8 @@ export type GenreSuggestion = {
   series_id: string;
   name: string;
   tags: string[];
+  /** Recommended minimum age in years (0 = all ages), null when unknown. */
+  min_age: number | null;
 };
 
 export const genresApi = {

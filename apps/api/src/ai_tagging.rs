@@ -1,3 +1,5 @@
+use std::collections::{BTreeSet, HashMap};
+
 use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -8,7 +10,7 @@ use uuid::Uuid;
 
 use crate::{error::ApiError, state::AppState};
 
-const DEFAULT_TAGGING_PROMPT: &str = "Suggest up to {{max_tags}} relevant genres for each comic or manga series. Usually return only 1 to 3 genres; do not fill the limit when fewer genres fit.\n\nYou MUST choose tags only from this existing genre list, preserving the exact spelling and casing: {{genres}}. Never create or paraphrase a genre.\n\nUse the supplied metadata to disambiguate the series. For a recognizable, well-known title, you may use reliable general knowledge even when its metadata is sparse. Do not make uncertain associations: omit a series if you cannot identify it with confidence. Do not select a format, medium, age category, or generic label merely because the series is a comic (for example 'BD' or 'Books/Comics'). Select those labels only if they are genuinely relevant genres for the series. Return only JSON in the form {\"suggestions\":[{\"series_id\":\"uuid\",\"tags\":[\"existing genre\"]}]}.\n\nSeries: {{series}}";
+const DEFAULT_TAGGING_PROMPT: &str = "Suggest up to {{max_tags}} relevant genres and a recommended minimum age for each comic or manga series. Usually return only 1 to 3 genres; do not fill the limit when fewer genres fit.\n\nYou MUST choose tags only from this existing genre list, preserving the exact spelling and casing: {{genres}}. Never create or paraphrase a genre.\n\nUse the supplied metadata to disambiguate the series. For a recognizable, well-known title, you may use reliable general knowledge even when its metadata is sparse. Do not make uncertain associations: omit a series if you cannot identify it with confidence. Do not select a format, medium, age category, or generic label merely because the series is a comic (for example 'BD' or 'Books/Comics'). Select those labels only if they are genuinely relevant genres for the series.\n\nAlso propose min_age, the recommended minimum age in years from the intended audience and the explicitness of the work (violence, sex, mature themes). Use one of 0 (all ages), 6, 12, 16 or 18; a series you tag with the mature genre (🔞 Mature) must propose at least 16. Use null when you cannot determine it with confidence.\n\nReturn only JSON in the form {\"suggestions\":[{\"series_id\":\"uuid\",\"tags\":[\"existing genre\"],\"min_age\":12}]}.\n\nSeries: {{series}}";
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SuggestTagsRequest {
@@ -22,6 +24,9 @@ pub struct SuggestedTags {
     pub series_id: Uuid,
     pub name: String,
     pub tags: Vec<String>,
+    /// Suggested recommended minimum age in years (0 = all ages), raised to the
+    /// `🔞 Mature` floor when the suggested tags include it.
+    pub min_age: Option<i32>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -182,41 +187,64 @@ pub async fn suggest_tags(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let names: std::collections::HashMap<Uuid, String> = rows
+    let names: HashMap<Uuid, String> = rows
         .into_iter()
         .map(|row| (row.get("id"), row.get("name")))
         .collect();
-    let canonical_genres: std::collections::HashMap<String, String> = existing_genres
+    let canonical_genres: HashMap<String, String> = existing_genres
         .into_iter()
         .map(|genre| (genre.to_lowercase(), genre))
         .collect();
-    let suggestions = by_id
-        .into_iter()
+    let suggestions = build_suggestions(&by_id, &names, &canonical_genres, max_tags as usize);
+
+    Ok(Json(SuggestTagsResponse { suggestions }))
+}
+
+fn parse_suggested_min_age(item: &Value) -> Option<i32> {
+    item.get("min_age")
+        .and_then(Value::as_i64)
+        .and_then(|age| i32::try_from(age).ok())
+        .filter(|age| (0..=100).contains(age))
+}
+
+fn build_suggestions(
+    by_id: &[Value],
+    names: &HashMap<Uuid, String>,
+    canonical_genres: &HashMap<String, String>,
+    max_tags: usize,
+) -> Vec<SuggestedTags> {
+    by_id
+        .iter()
         .filter_map(|item| {
             let id = item.get("series_id")?.as_str()?.parse().ok()?;
             let name = names.get(&id)?.clone();
             let tags = item
-                .get("tags")?
-                .as_array()?
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::trim)
-                .filter_map(|tag| canonical_genres.get(&tag.to_lowercase()).cloned())
-                .collect::<Vec<_>>()
-                .into_iter()
-                .collect::<std::collections::BTreeSet<_>>()
-                .into_iter()
-                .take(max_tags as usize)
-                .collect();
+                .get("tags")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::trim)
+                        .filter_map(|tag| canonical_genres.get(&tag.to_lowercase()).cloned())
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .take(max_tags)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let min_age = stripstream_core::min_age::enforce(&tags, parse_suggested_min_age(item));
+            if tags.is_empty() && min_age.is_none() {
+                return None;
+            }
             Some(SuggestedTags {
                 series_id: id,
                 name,
                 tags,
+                min_age,
             })
         })
-        .collect();
-
-    Ok(Json(SuggestTagsResponse { suggestions }))
+        .collect()
 }
 
 #[cfg(test)]

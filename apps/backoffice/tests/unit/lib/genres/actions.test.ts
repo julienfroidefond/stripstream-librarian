@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createGenreActionStore,
+  minAgeSubject,
   type GenreActionsApi,
 } from "@/lib/genres/actions";
 
@@ -21,6 +22,7 @@ function makeApi(): GenreActionsApi {
     rename: vi.fn(async (_oldName: string, _newName: string): Promise<void> => {}),
     remove: vi.fn(async (_name: string): Promise<void> => {}),
     assign: vi.fn(async (_genre: string, _seriesIds: string[]): Promise<void> => {}),
+    setMinAge: vi.fn(async (_seriesId: string, _minAge: number) => ({ min_age: _minAge })),
   };
 }
 
@@ -207,6 +209,47 @@ describe("createGenreActionStore", () => {
     await expect(written).resolves.toBe(true);
     expect(api.assign).toHaveBeenCalledWith("Action", ["s1"]);
     expect(store.busy("Action")).toBe(false);
+  });
+
+  it("routes an AI age suggestion to the series minimum age under its own subject", async () => {
+    const api = makeApi();
+    const store = createGenreActionStore({ api });
+
+    const written = store.run({
+      type: "applyAgeSuggestion",
+      seriesId: "s1",
+      minAge: 12,
+    });
+
+    expect(store.busy(minAgeSubject("s1"))).toBe(true);
+    expect(store.busy("s1")).toBe(false);
+    await expect(written).resolves.toBe(true);
+    expect(api.setMinAge).toHaveBeenCalledWith("s1", 12);
+    expect(store.busy(minAgeSubject("s1"))).toBe(false);
+  });
+
+  it("coalesces identical AI age suggestions and reports failures", async () => {
+    const api = makeApi();
+    const call = deferred<unknown>();
+    vi.mocked(api.setMinAge).mockReturnValueOnce(call.promise);
+    const onError = vi.fn();
+    const store = createGenreActionStore({ api, onError });
+
+    const first = store.run({ type: "applyAgeSuggestion", seriesId: "s1", minAge: 16 });
+    const second = store.run({ type: "applyAgeSuggestion", seriesId: "s1", minAge: 16 });
+
+    expect(second).toBe(first);
+    await Promise.resolve();
+    expect(api.setMinAge).toHaveBeenCalledTimes(1);
+    call.reject(new Error("boom"));
+
+    await expect(first).resolves.toBe(false);
+    expect(onError).toHaveBeenCalledWith(expect.any(Error), {
+      type: "applyAgeSuggestion",
+      seriesId: "s1",
+      minAge: 16,
+    });
+    expect(store.busy(minAgeSubject("s1"))).toBe(false);
   });
 
   it("notifies subscribers on every busy change", async () => {
