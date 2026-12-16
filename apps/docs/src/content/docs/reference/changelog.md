@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.211 — 2026-12-16
+
+### Nouveautés
+
+- **genres** — suggest and apply minimum age with AI tags ([#374](https://github.com/julienfroidefond/stripstream-librarian/pull/374))
+
 ## v3.32.210 — 2026-12-16
 
 <details>
