@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.210 — 2026-12-16
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump vite from 8.3.3 to 8.4.4 in /apps/backoffice ([#375](https://github.com/julienfroidefond/stripstream-librarian/pull/375))
+
+</details>
+
 ## v3.32.209 — 2026-12-16
 
 <details>
