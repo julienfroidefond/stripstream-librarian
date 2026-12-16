@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.207 — 2026-12-16
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump astro ([#364](https://github.com/julienfroidefond/stripstream-librarian/pull/364))
+
+</details>
+
 ## v3.32.206 — 2026-12-16
 
 ### Corrections
