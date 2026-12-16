@@ -123,6 +123,16 @@ export const seriesApi = {
     });
   },
 
+  updateMinAge(
+    seriesId: string,
+    minAge: number | null
+  ): Promise<{ min_age: number | null }> {
+    return browserFetch<{ min_age: number | null }>(
+      `/api/series/${encodeURIComponent(seriesId)}/min-age`,
+      { method: "PUT", body: { min_age: minAge } }
+    );
+  },
+
   remove(seriesId: string): Promise<void> {
     return browserFetchVoid(`/api/series/${encodeURIComponent(seriesId)}`, { method: "DELETE" });
   },

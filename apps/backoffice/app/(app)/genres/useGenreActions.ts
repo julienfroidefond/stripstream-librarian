@@ -29,10 +29,15 @@ export function useGenreActions(): GenreActions {
 
   const [store] = useState(() =>
     createGenreActionStore({
-      api: browserApi.genres,
+      api: {
+        rename: browserApi.genres.rename,
+        remove: browserApi.genres.remove,
+        assign: browserApi.genres.assign,
+        setMinAge: browserApi.series.updateMinAge,
+      },
       onError(error, write) {
         const fallback =
-          write.type === "applySuggestion"
+          write.type === "applySuggestion" || write.type === "applyAgeSuggestion"
             ? tRef.current("genres.aiError")
             : tRef.current("common.error");
         toast(browserErrorMessage(error, fallback), "error");

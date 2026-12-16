@@ -24,6 +24,7 @@ import {
   type GenreFilterMode,
   type GenreSelection,
 } from "@/lib/genres/browse";
+import { minAgeSubject } from "@/lib/genres/actions";
 import { matchesSearchText } from "@/lib/utils/search";
 import { useTranslation } from "@/lib/i18n/context";
 import { JacketGrid } from "@/app/components/motion/JacketGrid";
@@ -378,9 +379,21 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
 
   const handleApplyAiTag = async (seriesId: string, genre: string) => {
     await run({ type: "applySuggestion", genre, seriesId }, async () => {
-      setAiSuggestions(prev => prev.map(s => s.series_id === seriesId ? { ...s, tags: s.tags.filter(tag => tag !== genre) } : s).filter(s => s.tags.length > 0));
+      setAiSuggestions(prev => prev
+        .map(s => s.series_id === seriesId ? { ...s, tags: s.tags.filter(tag => tag !== genre) } : s)
+        .filter(s => s.tags.length > 0 || s.min_age != null));
       await reload();
       toast(t("genres.assignSuccess", { count: "1", plural: "" }));
+    });
+  };
+
+  const handleApplyAiAge = async (seriesId: string, minAge: number) => {
+    await run({ type: "applyAgeSuggestion", seriesId, minAge }, async () => {
+      setAiSuggestions(prev => prev
+        .map(s => s.series_id === seriesId ? { ...s, min_age: null } : s)
+        .filter(s => s.tags.length > 0 || s.min_age != null));
+      await reload();
+      toast(t("genres.aiAgeSuccess"));
     });
   };
 
@@ -712,18 +725,37 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
               <span className="rounded-lg bg-highlight/10 px-2 py-1 text-xs font-medium text-highlight">{aiSuggestions.length}</span>
             </div>
             <div className="grid gap-2 md:grid-cols-2">
-              {aiSuggestions.map(suggestion => (
-                <div key={suggestion.series_id} className="rounded-xl border border-highlight/20 bg-background/60 p-3">
-                  <span className="block truncate text-sm font-medium">{suggestion.name}</span>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestion.tags.map(tag => (
-                      <button key={tag} onClick={() => handleApplyAiTag(suggestion.series_id, tag)} disabled={busy(tag)} className="mt-2 rounded-full border border-highlight/40 px-2.5 py-1 text-xs text-highlight hover:bg-highlight/20 disabled:opacity-50">
-                        {tag} <span className="ml-1 opacity-70">+</span>
-                      </button>
-                    ))}
+              {aiSuggestions.map(suggestion => {
+                const minAge = suggestion.min_age;
+                const ageLabel = minAge === null
+                  ? ""
+                  : minAge === 0
+                    ? t("series.allAges")
+                    : `${minAge}+`;
+                return (
+                  <div key={suggestion.series_id} className="rounded-xl border border-highlight/20 bg-background/60 p-3">
+                    <span className="block truncate text-sm font-medium">{suggestion.name}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {suggestion.tags.map(tag => (
+                        <button key={tag} onClick={() => handleApplyAiTag(suggestion.series_id, tag)} disabled={busy(tag)} className="mt-2 rounded-full border border-highlight/40 px-2.5 py-1 text-xs text-highlight hover:bg-highlight/20 disabled:opacity-50">
+                          {tag} <span className="ml-1 opacity-70">+</span>
+                        </button>
+                      ))}
+                      {minAge !== null && (
+                        <button
+                          key={`min-age-${minAge}`}
+                          onClick={() => handleApplyAiAge(suggestion.series_id, minAge)}
+                          disabled={busy(minAgeSubject(suggestion.series_id))}
+                          title={t("genres.aiApplyAge", { age: ageLabel })}
+                          className="mt-2 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs text-primary hover:bg-primary/20 disabled:opacity-50"
+                        >
+                          {ageLabel} <span className="ml-1 opacity-70">+</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

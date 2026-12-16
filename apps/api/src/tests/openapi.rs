@@ -135,6 +135,30 @@ fn metadata_field_catalog_is_admin_only() {
     );
 }
 
+/// Setting a series minimum age is an admin write: documented in the admin
+/// spec only, never on the read-scoped Client API.
+#[test]
+fn series_min_age_route_is_admin_only() {
+    let admin = serde_json::to_value(AdminApiDoc::openapi()).unwrap();
+    assert!(
+        admin["paths"]["/series/{series_id}/min-age"]["put"].is_object(),
+        "admin OpenAPI must expose PUT /series/{{series_id}}/min-age"
+    );
+    assert!(
+        admin["components"]["schemas"]["SetSeriesMinAgeRequest"].is_object(),
+        "admin OpenAPI must document SetSeriesMinAgeRequest"
+    );
+
+    let client = serde_json::to_value(ClientApiDoc::openapi()).unwrap();
+    let paths = client["paths"]
+        .as_object()
+        .expect("paths must be an object");
+    assert!(
+        !paths.contains_key("/series/{series_id}/min-age"),
+        "the read-scoped Client API must not expose /series/{{series_id}}/min-age"
+    );
+}
+
 #[test]
 fn admin_openapi_exposes_the_alldebrid_routes() {
     let spec = serde_json::to_value(AdminApiDoc::openapi()).unwrap();
