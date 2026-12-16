@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.209 — 2026-12-16
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump framer-motion in /apps/backoffice ([#367](https://github.com/julienfroidefond/stripstream-librarian/pull/367))
+
+</details>
+
 ## v3.32.208 — 2026-12-16
 
 <details>
