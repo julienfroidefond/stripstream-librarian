@@ -49,7 +49,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # ─── Common runtime base ─────────────────────────────────────────────────────
 FROM debian:bookworm-slim AS runtime-base
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Refresh runtime packages even when the upstream base digest is unchanged.
+ARG APT_CACHE_BUST=local
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ca-certificates wget \
     && rm -rf /var/lib/apt/lists/*
 

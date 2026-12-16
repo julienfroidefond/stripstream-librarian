@@ -292,6 +292,7 @@ jobs:
           file: apps/api/Dockerfile
           target: api
           platforms: ${{ env.PLATFORMS }}
+          build-args: APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/stripstream-api:latest
@@ -308,6 +309,7 @@ jobs:
           file: apps/api/Dockerfile
           target: indexer
           platforms: ${{ env.PLATFORMS }}
+          build-args: APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/stripstream-indexer:latest
