@@ -4,6 +4,23 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.206 — 2026-12-16
+
+### Corrections
+
+- **security** — refresh Debian runtime packages for api and indexer ([#373](https://github.com/julienfroidefond/stripstream-librarian/pull/373))
+- **security** — refresh BusyBox packages in the docs image ([#372](https://github.com/julienfroidefond/stripstream-librarian/pull/372))
+
+<details>
+<summary>Maintenance (4)</summary>
+
+- **deps** — bump @astrojs/starlight from 0.43.2 to 0.43.3 in /apps/docs ([#369](https://github.com/julienfroidefond/stripstream-librarian/pull/369))
+- **deps** — bump lukemathwalker/cargo-chef in /apps/api ([#368](https://github.com/julienfroidefond/stripstream-librarian/pull/368))
+- **deps** — bump the backoffice-non-major group across 1 directory with 7 updates ([#371](https://github.com/julienfroidefond/stripstream-librarian/pull/371))
+- **deps** — bump the rust-non-major group across 1 directory with 2 updates ([#370](https://github.com/julienfroidefond/stripstream-librarian/pull/370))
+
+</details>
+
 ## v3.32.205 — 2026-12-11
 
 ### Corrections
