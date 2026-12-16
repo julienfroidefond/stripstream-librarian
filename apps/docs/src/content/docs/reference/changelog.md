@@ -8,6 +8,16 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.208 — 2026-12-16
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **deps** — bump rand from 0.10.4 to 0.10.5 ([#363](https://github.com/julienfroidefond/stripstream-librarian/pull/363))
+- **deps** — bump chrono from 0.4.45 to 0.4.46 ([#365](https://github.com/julienfroidefond/stripstream-librarian/pull/365))
+
+</details>
+
 ## v3.32.207 — 2026-12-16
 
 <details>
