@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.212 — 2026-12-17
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump jsdom ([#377](https://github.com/julienfroidefond/stripstream-librarian/pull/377))
+
+</details>
+
 ## v3.32.211 — 2026-12-16
 
 ### Nouveautés
