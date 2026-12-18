@@ -99,6 +99,58 @@ describe("AiTaggingCard", () => {
     ));
   });
 
+  it("loads provider models into the list while keeping manual model entry", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        models: [
+          { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash 1214" },
+          { id: "glm-5.3", name: "GLM-5.3" },
+        ],
+      }),
+    });
+    renderCard({
+      ai_tagging: {
+        base_url: "https://opencode.ai/inference/go/openai/v1",
+        api_key: "oc_sk_test",
+        model: "manual-model",
+      },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "settings.aiModelsLoad" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/settings/ai_tagging/models",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          base_url: "https://opencode.ai/inference/go/openai/v1",
+          api_key: "oc_sk_test",
+        }),
+      }),
+    ));
+    await waitFor(() => {
+      const options = Array.from(document.querySelectorAll("#ai-model-options option"));
+      expect(options.map(option => option.getAttribute("value"))).toEqual([
+        "deepseek-v4.1-flash",
+        "glm-5.3",
+      ]);
+    });
+    expect(screen.getByDisplayValue("manual-model")).toBeInTheDocument();
+    expect(screen.getByText('settings.aiModelsLoaded:{"count":2}')).toBeInTheDocument();
+  });
+
+  it("reports a model list error without preventing manual entry", async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "bad key" }) });
+    renderCard();
+    await userEvent.click(screen.getByRole("button", { name: "settings.aiModelsLoad" }));
+
+    await waitFor(() => expect(screen.getByText("bad key")).toBeInTheDocument());
+    const model = screen.getByDisplayValue("openrouter/free");
+    fireEvent.change(model, { target: { value: "custom-model" } });
+    expect(model).toHaveValue("custom-model");
+  });
+
   it("saves the api key, model and prompt on blur", async () => {
     const { writer } = renderCard();
 

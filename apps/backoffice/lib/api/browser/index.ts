@@ -29,7 +29,13 @@ export {
   withQuery,
 } from "./transport";
 
-export type { TestConnectionResult, TestConnectionTarget } from "./settings";
+export type {
+  AiModelOption,
+  AiModelsInput,
+  AiModelsResponse,
+  TestConnectionResult,
+  TestConnectionTarget,
+} from "./settings";
 export type { UpdateBookRequest } from "./books";
 export type {
   GenreBrowsePage,

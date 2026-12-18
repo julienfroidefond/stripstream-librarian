@@ -6,12 +6,15 @@
 //! the enablement gate, the request and the JSON extraction so the two
 //! features cannot drift apart.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgPool;
-use stripstream_core::http::build_http_client;
+use stripstream_core::http::build_http_client_with_agent;
 use stripstream_core::settings::load_setting;
+use utoipa::ToSchema;
 
 use crate::error::ApiError;
 
@@ -21,6 +24,16 @@ pub const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api/v1";
 pub const DEFAULT_MODEL: &str = "openrouter/free";
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+const MODELS_TIMEOUT: Duration = Duration::from_secs(15);
+/// OpenCode Go requires a stable session id on every inference request.
+const OPENCODE_SESSION_HEADER: &str = "x-opencode-session";
+const OPENCODE_SESSION_ID: &str = "ses_stripstreamlibrarian";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ProviderModel {
+    pub id: String,
+    pub name: String,
+}
 
 /// Resolved provider configuration (never contains an empty API key).
 #[derive(Debug, Clone)]
@@ -94,6 +107,161 @@ pub fn provider_config(
     })
 }
 
+/// Whether `base_url` targets an OpenCode Go gateway endpoint.
+///
+/// Those gateways require the `x-opencode-session` header on inference calls
+/// (and advertise models at `{base_url}/models` with protocol metadata).
+pub fn is_opencode_gateway(base_url: &str) -> bool {
+    let lower = base_url.trim().to_ascii_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("https://opencode.ai/")
+        .or_else(|| lower.strip_prefix("http://opencode.ai/"))
+    else {
+        return false;
+    };
+    rest.starts_with("inference/go") || rest.starts_with("zen/go")
+}
+
+/// Attach provider authentication and the headers a provider requires.
+pub fn provider_request(
+    request: reqwest::RequestBuilder,
+    base_url: &str,
+    api_key: &str,
+) -> reqwest::RequestBuilder {
+    let api_key = api_key.trim();
+    let request = if api_key.is_empty() {
+        request
+    } else {
+        request.bearer_auth(api_key)
+    };
+    if is_opencode_gateway(base_url) {
+        request.header(OPENCODE_SESSION_HEADER, OPENCODE_SESSION_ID)
+    } else {
+        request
+    }
+}
+
+fn provider_error_message(payload: &Value, fallback: &str) -> String {
+    payload
+        .get("error")
+        .and_then(|error| {
+            error
+                .get("message")
+                .and_then(Value::as_str)
+                .or_else(|| error.get("type").and_then(Value::as_str))
+                .or_else(|| error.as_str())
+        })
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+/// Keep only models that can be called through the OpenAI Chat Completions
+/// endpoint this app uses. Providers like OpenCode Go return every protocol in
+/// the same catalog and tag each item with `api`/`type`; plain OpenAI-style
+/// providers omit those fields and keep every listed model.
+fn supports_chat_completions(item: &Value) -> bool {
+    if let Some(kind) = item.get("type").and_then(Value::as_str) {
+        let kind = kind.trim().to_ascii_lowercase();
+        if matches!(
+            kind.as_str(),
+            "embedding"
+                | "embeddings"
+                | "decision"
+                | "image"
+                | "audio"
+                | "moderation"
+                | "rerank"
+                | "speech"
+                | "transcription"
+        ) {
+            return false;
+        }
+    }
+    match item.get("api") {
+        Some(Value::Object(api)) => api.contains_key("chat-completions"),
+        _ => true,
+    }
+}
+
+pub(crate) fn parse_provider_models(payload: &Value) -> Vec<ProviderModel> {
+    let items = payload
+        .get("data")
+        .and_then(Value::as_array)
+        .or_else(|| payload.get("models").and_then(Value::as_array))
+        .or_else(|| payload.as_array())
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let mut seen = HashSet::new();
+    let mut models = Vec::new();
+    for item in items {
+        let (id, name) = match item {
+            Value::String(id) => {
+                let id = id.trim();
+                if id.is_empty() {
+                    continue;
+                }
+                (id.to_string(), id.to_string())
+            }
+            Value::Object(_) => {
+                let Some(id) = item
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|id| !id.is_empty())
+                else {
+                    continue;
+                };
+                if !supports_chat_completions(item) {
+                    continue;
+                }
+                let name = item
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or(id);
+                (id.to_string(), name.to_string())
+            }
+            _ => continue,
+        };
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        models.push(ProviderModel { id, name });
+    }
+    models
+}
+
+/// Fetch the provider's model catalog (`GET {base_url}/models`).
+pub async fn fetch_provider_models(
+    base_url: &str,
+    api_key: &str,
+) -> Result<Vec<ProviderModel>, ApiError> {
+    let base_url = base_url.trim().trim_end_matches('/');
+    if base_url.is_empty() {
+        return Err(ApiError::bad_request("API URL is required"));
+    }
+    let client = build_http_client_with_agent(MODELS_TIMEOUT)?;
+    let response = provider_request(
+        client
+            .get(format!("{base_url}/models"))
+            .header("Accept", "application/json"),
+        base_url,
+        api_key,
+    )
+    .send()
+    .await?;
+    let status = response.status();
+    let payload: Value = response.json().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(ApiError::bad_request(provider_error_message(
+            &payload,
+            "AI provider rejected the connection",
+        )));
+    }
+    Ok(parse_provider_models(&payload))
+}
+
 /// Send a JSON-mode chat completion and return the parsed JSON content.
 ///
 /// Models occasionally wrap their JSON in a Markdown fence even when a JSON
@@ -103,23 +271,26 @@ pub async fn complete_json(
     system_prompt: &str,
     prompt: &str,
 ) -> Result<Value, ApiError> {
-    let client = build_http_client(REQUEST_TIMEOUT)?;
-    let response = client
-        .post(format!("{}/chat/completions", config.base_url))
-        .bearer_auth(&config.api_key)
-        .header("Content-Type", "application/json")
-        .header("HTTP-Referer", "https://stripstream.app")
-        .json(&serde_json::json!({
-            "model": config.model,
-            "temperature": 0,
-            "response_format": { "type": "json_object" },
-            "messages": [
-                { "role": "system", "content": system_prompt },
-                { "role": "user", "content": prompt }
-            ]
-        }))
-        .send()
-        .await?;
+    let client = build_http_client_with_agent(REQUEST_TIMEOUT)?;
+    let response = provider_request(
+        client
+            .post(format!("{}/chat/completions", config.base_url))
+            .header("Content-Type", "application/json")
+            .header("HTTP-Referer", "https://stripstream.app"),
+        &config.base_url,
+        &config.api_key,
+    )
+    .json(&serde_json::json!({
+        "model": config.model,
+        "temperature": 0,
+        "response_format": { "type": "json_object" },
+        "messages": [
+            { "role": "system", "content": system_prompt },
+            { "role": "user", "content": prompt }
+        ]
+    }))
+    .send()
+    .await?;
 
     let status = response.status();
     let payload: Value = response
@@ -197,5 +368,136 @@ mod tests {
         let config = provider_config(&setting, "enabled", "disabled", "unconfigured").unwrap();
         assert_eq!(config.base_url, DEFAULT_BASE_URL);
         assert_eq!(config.model, DEFAULT_MODEL);
+    }
+
+    #[test]
+    fn recognises_opencode_gateway_bases_only() {
+        for base in [
+            "https://opencode.ai/inference/go/openai/v1",
+            "https://opencode.ai/inference/go/v1/",
+            "https://opencode.ai/zen/go/v1",
+        ] {
+            assert!(is_opencode_gateway(base), "{base} should be detected");
+        }
+        for base in [
+            "https://openrouter.ai/api/v1",
+            "https://opencode.ai/inference/v1",
+            "https://opencode.ai.evil.test/inference/go/v1",
+        ] {
+            assert!(!is_opencode_gateway(base), "{base} should not be detected");
+        }
+    }
+
+    #[test]
+    fn provider_request_adds_auth_and_the_opencode_session_header() {
+        let client = reqwest::Client::new();
+
+        let request = provider_request(
+            client.post("https://opencode.ai/inference/go/openai/v1/chat/completions"),
+            "https://opencode.ai/inference/go/openai/v1",
+            " oc_sk_test ",
+        )
+        .build()
+        .unwrap();
+        assert_eq!(
+            request
+                .headers()
+                .get("authorization")
+                .and_then(|v| v.to_str().ok()),
+            Some("Bearer oc_sk_test")
+        );
+        assert_eq!(
+            request
+                .headers()
+                .get(OPENCODE_SESSION_HEADER)
+                .and_then(|v| v.to_str().ok()),
+            Some(OPENCODE_SESSION_ID)
+        );
+
+        let request = provider_request(
+            client.get("https://openrouter.ai/api/v1/models"),
+            "https://openrouter.ai/api/v1",
+            "",
+        )
+        .build()
+        .unwrap();
+        assert!(request.headers().get("authorization").is_none());
+        assert!(request.headers().get(OPENCODE_SESSION_HEADER).is_none());
+    }
+
+    #[test]
+    fn parses_standard_openai_and_array_model_lists() {
+        let payload = json!({
+            "data": [
+                { "id": "model-a" },
+                { "id": "model-b", "name": "Model B" },
+            ]
+        });
+        assert_eq!(
+            parse_provider_models(&payload),
+            vec![
+                ProviderModel {
+                    id: "model-a".into(),
+                    name: "model-a".into()
+                },
+                ProviderModel {
+                    id: "model-b".into(),
+                    name: "Model B".into()
+                },
+            ]
+        );
+
+        let payload = json!([{ "id": "m1" }, { "id": "m1" }]);
+        assert_eq!(parse_provider_models(&payload).len(), 1);
+
+        let payload = json!({ "models": [{ "id": "m2", "name": "M2" }] });
+        assert_eq!(
+            parse_provider_models(&payload),
+            vec![ProviderModel {
+                id: "m2".into(),
+                name: "M2".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn filters_opencode_models_to_chat_completions() {
+        let payload = json!({
+            "object": "list",
+            "data": [
+                {
+                    "id": "deepseek-v4.1-flash",
+                    "name": "DeepSeek V4.1 Flash 1214",
+                    "type": "chat",
+                    "api": { "chat-completions": { "base_url": "https://opencode.ai/inference/go/openai/v1" } }
+                },
+                {
+                    "id": "gpt-5.6-luna",
+                    "name": "GPT 5.6 Luna",
+                    "type": "chat",
+                    "api": { "responses": {} }
+                },
+                {
+                    "id": "text-embedding",
+                    "name": "Embedding",
+                    "type": "embedding",
+                    "api": { "embeddings": {} }
+                },
+                {
+                    "id": "minimax-m3",
+                    "name": "MiniMax M3",
+                    "type": "chat",
+                    "api": { "messages": {} }
+                }
+            ]
+        });
+
+        assert_eq!(
+            parse_provider_models(&payload),
+            vec![ProviderModel {
+                id: "deepseek-v4.1-flash".into(),
+                name: "DeepSeek V4.1 Flash 1214".into(),
+            }]
+        );
     }
 }

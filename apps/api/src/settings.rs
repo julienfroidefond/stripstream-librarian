@@ -62,6 +62,10 @@ pub fn settings_routes() -> Router<AppState> {
             "/settings/ai_tagging/test",
             post(crate::ai_tagging::test_connection),
         )
+        .route(
+            "/settings/ai_tagging/models",
+            post(crate::ai_tagging::list_models),
+        )
         .route("/settings/cache/clear", post(clear_cache))
         .route("/settings/cache/stats", get(get_cache_stats))
         .route("/settings/thumbnail/stats", get(get_thumbnail_stats))

@@ -104,6 +104,13 @@ indépendants activent la proposition de genres (avec l'âge minimum conseillé)
 listes de lecture ; les deux fonctionnalités partagent l'endpoint, la clé et le modèle. Voir
 [Genres](/series/genres/) et [Listes de lecture](/series/reading-lists/).
 
+Le bouton **Charger les modèles** interroge `GET {URL de l'API}/models` avec la clé saisie et
+propose les modèles dans une liste, tout en laissant le champ **Modèle** libre pour une saisie
+manuelle. Les catalogues qui distinguent les protocoles (comme OpenCode Go) sont filtrés aux seuls
+modèles compatibles OpenAI Chat Completions. Pour **OpenCode Go**, utilisez l'URL de base
+`https://opencode.ai/inference/go/openai/v1` et une clé API OpenCode Console ; l'API ajoute
+automatiquement l'en-tête `x-opencode-session` requis par la passerelle.
+
 ## Statut de lecture
 
 - **AniList** — liaison du compte et synchronisation bidirectionnelle de la progression ; voir

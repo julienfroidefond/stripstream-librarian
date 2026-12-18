@@ -306,6 +306,38 @@ fn build_suggestions_keeps_age_only_suggestions_and_drops_empty_ones() {
 }
 
 // ---------------------------------------------------------------------------
+// list_models — request validation
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn list_models_rejects_blank_base_url() {
+    let err = expect_err(
+        list_models(Json(ListModelsRequest {
+            base_url: "   ".to_string(),
+            api_key: String::new(),
+        }))
+        .await,
+    );
+
+    assert_eq!(err.status, StatusCode::BAD_REQUEST);
+    assert_eq!(err.message, "API URL is required");
+}
+
+#[tokio::test]
+async fn list_models_unreachable_provider_is_internal_error() {
+    let err = expect_err(
+        list_models(Json(ListModelsRequest {
+            base_url: "http://127.0.0.1:1/v1".to_string(),
+            api_key: String::new(),
+        }))
+        .await,
+    );
+
+    assert_eq!(err.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(err.message, "upstream HTTP request failed");
+}
+
+// ---------------------------------------------------------------------------
 // test_connection — input validation
 // ---------------------------------------------------------------------------
 

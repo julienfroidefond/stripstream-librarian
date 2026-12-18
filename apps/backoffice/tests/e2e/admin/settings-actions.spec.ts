@@ -76,6 +76,13 @@ test.describe("paramètres — actions locales", () => {
     await page.route("**/api/settings/ai_tagging/test", (route) =>
       route.fulfill({ json: { message: "Mock AI provider reachable" } })
     );
+    await page.route("**/api/settings/ai_tagging/models", (route) =>
+      route.fulfill({
+        json: {
+          models: [{ id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash 1214" }],
+        },
+      })
+    );
     await page.route("**/api/settings/ai_tagging", (route) => {
       const body = route.request().postDataJSON() as { value: Record<string, unknown> };
       return route.fulfill({ json: body.value });
@@ -85,6 +92,14 @@ test.describe("paramètres — actions locales", () => {
     await waitForHydration(page, "input");
     await page.getByRole("button", { name: "Test connection", exact: true }).click();
     await expect(page.getByText("Mock AI provider reachable", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Load models", exact: true }).click();
+    await expect(
+      page.locator('#ai-model-options option[value="deepseek-v4.1-flash"]')
+    ).toHaveCount(1);
+    await page.locator("#ai-model").fill("manual-model");
+    await page.locator("#ai-model").blur();
+    await expect(page.locator("#ai-model")).toHaveValue("manual-model");
 
     // `handleUpdateSetting` refuse de persister un objet contenant une valeur
     // vide : sans clé API, les prompts ne partiraient jamais.
