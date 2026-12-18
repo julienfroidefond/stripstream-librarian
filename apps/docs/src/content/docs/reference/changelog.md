@@ -8,6 +8,16 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.214 — 2026-12-18
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **deps** — bump tracing from 0.1.44 to 0.1.45 ([#378](https://github.com/julienfroidefond/stripstream-librarian/pull/378))
+- **deps** — bump tracing-subscriber from 0.3.23 to 0.3.24 ([#379](https://github.com/julienfroidefond/stripstream-librarian/pull/379))
+
+</details>
+
 ## v3.32.213 — 2026-12-18
 
 <details>
