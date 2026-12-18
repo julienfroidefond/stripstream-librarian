@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.215 — 2026-12-18
+
+### Nouveautés
+
+- **ai** — list provider models while keeping manual entry ([#381](https://github.com/julienfroidefond/stripstream-librarian/pull/381))
+
 ## v3.32.214 — 2026-12-18
 
 <details>
