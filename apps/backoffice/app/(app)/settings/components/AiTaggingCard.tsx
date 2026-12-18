@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SettingsCard, SettingsRow, FormInput } from "@/app/components/ui";
+import { SettingsCard, SettingsRow, FormInput, FormSelect } from "@/app/components/ui";
 import { browserApi, type AiModelOption } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/errors";
 import { useTranslation } from "@/lib/i18n/context";
@@ -123,9 +123,25 @@ export function AiTaggingCard() {
                     </option>
                   ))}
                 </datalist>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  {t("settings.aiModelsLoaded", { count: models.length })}
-                </p>
+                <div className="mt-2 space-y-1">
+                  <FormSelect
+                    aria-label={t("settings.aiModelPick")}
+                    value={models.some(model => model.id === value.model) ? value.model : ""}
+                    onChange={e => {
+                      if (e.target.value) save({ model: e.target.value });
+                    }}
+                  >
+                    <option value="">{t("settings.aiModelPickPlaceholder")}</option>
+                    {models.map(model => (
+                      <option key={model.id} value={model.id}>
+                        {model.name !== model.id ? `${model.name} — ${model.id}` : model.id}
+                      </option>
+                    ))}
+                  </FormSelect>
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.aiModelsLoaded", { count: models.length })}
+                  </p>
+                </div>
               </>
             )}
             {modelsError && <p className="mt-1.5 text-xs text-destructive">{modelsError}</p>}

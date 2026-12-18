@@ -109,7 +109,7 @@ describe("AiTaggingCard", () => {
         ],
       }),
     });
-    renderCard({
+    const { writer } = renderCard({
       ai_tagging: {
         base_url: "https://opencode.ai/inference/go/openai/v1",
         api_key: "oc_sk_test",
@@ -138,6 +138,14 @@ describe("AiTaggingCard", () => {
     });
     expect(screen.getByDisplayValue("manual-model")).toBeInTheDocument();
     expect(screen.getByText('settings.aiModelsLoaded:{"count":2}')).toBeInTheDocument();
+
+    const picker = screen.getByLabelText("settings.aiModelPick");
+    expect(picker).toHaveValue("");
+    fireEvent.change(picker, { target: { value: "glm-5.3" } });
+    await waitFor(() => expect(writer).toHaveBeenLastCalledWith(
+      "ai_tagging",
+      expect.objectContaining({ model: "glm-5.3" }),
+    ));
   });
 
   it("reports a model list error without preventing manual entry", async () => {

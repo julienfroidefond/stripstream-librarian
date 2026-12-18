@@ -1577,6 +1577,8 @@ const en: Record<TranslationKey, string> = {
   "settings.aiModelsLoaded": "{{count}} models loaded — pick one from the list or type an ID manually.",
   "settings.aiModelsEmpty": "No Chat Completions-compatible model found.",
   "settings.aiModelsError": "Could not load models.",
+  "settings.aiModelPick": "Available models",
+  "settings.aiModelPickPlaceholder": "Pick a model from the list…",
   "settings.aiMaxTags": "Maximum tags",
   "settings.aiPrompt": "Classification prompt",
   "settings.aiPromptHelp": "Available variables: {{max_tags}}, {{genres}}, and {{series}}.",

@@ -1575,6 +1575,8 @@ const fr = {
   "settings.aiModelsLoaded": "{{count}} modèles chargés — choisissez dans la liste ou saisissez un identifiant.",
   "settings.aiModelsEmpty": "Aucun modèle compatible Chat Completions trouvé.",
   "settings.aiModelsError": "Impossible de charger les modèles.",
+  "settings.aiModelPick": "Modèles disponibles",
+  "settings.aiModelPickPlaceholder": "Choisir un modèle dans la liste…",
   "settings.aiMaxTags": "Nombre maximum de tags",
   "settings.aiPrompt": "Prompt de classification",
   "settings.aiPromptHelp": "Variables disponibles : {{max_tags}}, {{genres}} et {{series}}.",
