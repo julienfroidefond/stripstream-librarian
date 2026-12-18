@@ -87,6 +87,7 @@ import { PUT as seriesShelfPut, DELETE as seriesShelfDelete } from "@/app/api/se
 import { PUT as seriesMinAgePut } from "@/app/api/series/[seriesId]/min-age/route";
 import { POST as seriesRenameBooks } from "@/app/api/series/[seriesId]/rename-books/route";
 import { POST as aiTaggingTest } from "@/app/api/settings/ai_tagging/test/route";
+import { POST as aiTaggingModels } from "@/app/api/settings/ai_tagging/models/route";
 import { GET as statusMappings, POST as statusMappingCreate } from "@/app/api/settings/status-mappings/route";
 import { DELETE as statusMappingDelete } from "@/app/api/settings/status-mappings/[id]/route";
 import { GET as telegramTest } from "@/app/api/telegram/test/route";
@@ -186,6 +187,7 @@ const cases: Case[] = [
   ["series min-age put", () => seriesMinAgePut(req("/api/series/s1/min-age", "PUT", { min_age: 12 }), routeCtx({ seriesId: "s1" }))],
   ["series rename books", () => seriesRenameBooks(req("/api/series/s1/rename-books", "POST", {}), routeCtx({ seriesId: "s1" }))],
   ["settings ai tagging test", () => aiTaggingTest(req("/api/settings/ai_tagging/test", "POST", {}))],
+  ["settings ai tagging models", () => aiTaggingModels(req("/api/settings/ai_tagging/models", "POST", {}))],
   ["settings status mappings", () => statusMappings()],
   ["settings status mapping create", () => statusMappingCreate(req("/api/settings/status-mappings", "POST", {}))],
   ["settings status mapping delete", () => statusMappingDelete(req("/api/settings/status-mappings/1", "DELETE"), routeCtx({ id: "1" }))],

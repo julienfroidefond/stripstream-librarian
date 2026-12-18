@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { SettingsCard, SettingsRow, FormInput } from "@/app/components/ui";
-import { browserApi } from "@/lib/api/browser";
+import { browserApi, type AiModelOption } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/errors";
 import { useTranslation } from "@/lib/i18n/context";
 import {
@@ -18,6 +18,9 @@ export function AiTaggingCard() {
   const value = section.value;
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [models, setModels] = useState<AiModelOption[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
 
   const save = (patch: Partial<AiTaggingSettings>) => {
     section.patch(patch);
@@ -26,6 +29,29 @@ export function AiTaggingCard() {
 
   const restoreDefaultPrompt = () => save({ prompt: DEFAULT_AI_PROMPT });
   const restoreDefaultListsPrompt = () => save({ reading_list_prompt: DEFAULT_AI_LISTS_PROMPT });
+
+  const loadModels = async () => {
+    setModelsLoading(true);
+    setModelsError(null);
+    try {
+      const result = await browserApi.settings.listAiModels({
+        base_url: value.base_url,
+        api_key: value.api_key,
+      });
+      const list = result.models ?? [];
+      setModels(list);
+      if (list.length === 0) setModelsError(t("settings.aiModelsEmpty"));
+    } catch (error) {
+      setModels([]);
+      setModelsError(
+        error instanceof ApiError
+          ? error.detail ?? t("settings.aiModelsError")
+          : t("settings.aiModelsError"),
+      );
+    } finally {
+      setModelsLoading(false);
+    }
+  };
 
   const testConnection = async () => {
     setTesting(true);
@@ -63,13 +89,46 @@ export function AiTaggingCard() {
             {t("settings.aiReadingListsEnabled")}
           </label>
           <SettingsRow label={t("settings.aiBaseUrl")} htmlFor="ai-base-url">
-            <FormInput id="ai-base-url" value={value.base_url} onChange={e => section.patch({ base_url: e.target.value })} onBlur={() => void section.save()} placeholder="https://openrouter.ai/api/v1" />
+            <FormInput id="ai-base-url" value={value.base_url} onChange={e => { section.patch({ base_url: e.target.value }); setModels([]); setModelsError(null); }} onBlur={() => void section.save()} placeholder="https://openrouter.ai/api/v1" />
           </SettingsRow>
           <SettingsRow label={t("settings.aiApiKey")} htmlFor="ai-api-key">
             <FormInput id="ai-api-key" type="password" value={value.api_key} onChange={e => section.patch({ api_key: e.target.value })} onBlur={() => void section.save()} placeholder="sk-or-v1-..." autoComplete="off" />
           </SettingsRow>
           <SettingsRow label={t("settings.aiModel")} htmlFor="ai-model">
-            <FormInput id="ai-model" value={value.model} onChange={e => section.patch({ model: e.target.value })} onBlur={() => void section.save()} placeholder="openrouter/free" />
+            <div className="flex gap-2">
+              <FormInput
+                id="ai-model"
+                list="ai-model-options"
+                className="min-w-0 flex-1"
+                value={value.model}
+                onChange={e => section.patch({ model: e.target.value })}
+                onBlur={() => void section.save()}
+                placeholder="openrouter/free"
+              />
+              <button
+                type="button"
+                onClick={loadModels}
+                disabled={modelsLoading || !value.base_url.trim()}
+                className="h-10 shrink-0 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              >
+                {modelsLoading ? t("settings.aiModelsLoading") : t("settings.aiModelsLoad")}
+              </button>
+            </div>
+            {models.length > 0 && (
+              <>
+                <datalist id="ai-model-options">
+                  {models.map(model => (
+                    <option key={model.id} value={model.id}>
+                      {model.name !== model.id ? model.name : undefined}
+                    </option>
+                  ))}
+                </datalist>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {t("settings.aiModelsLoaded", { count: models.length })}
+                </p>
+              </>
+            )}
+            {modelsError && <p className="mt-1.5 text-xs text-destructive">{modelsError}</p>}
           </SettingsRow>
           <SettingsRow label={t("settings.aiMaxTags")} htmlFor="ai-max-tags">
             <FormInput id="ai-max-tags" type="number" min={1} max={10} value={value.max_tags} onChange={e => section.patch({ max_tags: Math.min(10, Math.max(1, parseInt(e.target.value) || 5)) })} onBlur={() => void section.save()} className="w-24" />

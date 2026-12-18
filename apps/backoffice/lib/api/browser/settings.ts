@@ -30,6 +30,20 @@ export interface AiTaggingTestInput {
   model: string;
 }
 
+export interface AiModelsInput {
+  base_url: string;
+  api_key: string;
+}
+
+export interface AiModelOption {
+  id: string;
+  name: string;
+}
+
+export interface AiModelsResponse {
+  models: AiModelOption[];
+}
+
 export const settingsApi = {
   /** Read one stored `app_settings` section (null when absent). */
   section<T = Record<string, unknown>>(key: string): Promise<T | null> {
@@ -56,6 +70,13 @@ export const settingsApi = {
 
   testAiTagging(input: AiTaggingTestInput): Promise<{ success: boolean; message: string; error?: string }> {
     return browserFetch("/api/settings/ai_tagging/test", { method: "POST", body: input });
+  },
+
+  listAiModels(input: AiModelsInput): Promise<AiModelsResponse> {
+    return browserFetch<AiModelsResponse>("/api/settings/ai_tagging/models", {
+      method: "POST",
+      body: input,
+    });
   },
 
   testConnection(target: TestConnectionTarget): Promise<TestConnectionResult> {

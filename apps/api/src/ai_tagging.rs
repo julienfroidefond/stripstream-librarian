@@ -4,11 +4,10 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::Row;
-use stripstream_core::http::build_http_client;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{error::ApiError, state::AppState};
+use crate::{ai::ProviderModel, error::ApiError, state::AppState};
 
 const DEFAULT_TAGGING_PROMPT: &str = "Suggest up to {{max_tags}} relevant genres and a recommended minimum age for each comic or manga series. Usually return only 1 to 3 genres; do not fill the limit when fewer genres fit.\n\nYou MUST choose tags only from this existing genre list, preserving the exact spelling and casing: {{genres}}. Never create or paraphrase a genre.\n\nUse the supplied metadata to disambiguate the series. For a recognizable, well-known title, you may use reliable general knowledge even when its metadata is sparse. Do not make uncertain associations: omit a series if you cannot identify it with confidence. Do not select a format, medium, age category, or generic label merely because the series is a comic (for example 'BD' or 'Books/Comics'). Select those labels only if they are genuinely relevant genres for the series.\n\nAlso propose min_age, the recommended minimum age in years from the intended audience and the explicitness of the work (violence, sex, mature themes). Use one of 0 (all ages), 6, 12, 16 or 18; a series you tag with the mature genre (🔞 Mature) must propose at least 16. Use null when you cannot determine it with confidence.\n\nReturn only JSON in the form {\"suggestions\":[{\"series_id\":\"uuid\",\"tags\":[\"existing genre\"],\"min_age\":12}]}.\n\nSeries: {{series}}";
 
@@ -47,6 +46,18 @@ pub struct TestConnectionResponse {
     pub message: String,
 }
 
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct ListModelsRequest {
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListModelsResponse {
+    pub models: Vec<ProviderModel>,
+}
+
 pub async fn test_connection(
     Json(body): Json<TestConnectionRequest>,
 ) -> Result<Json<TestConnectionResponse>, ApiError> {
@@ -58,31 +69,8 @@ pub async fn test_connection(
     if base_url.is_empty() {
         return Err(ApiError::bad_request("API URL is required"));
     }
-    let client = build_http_client(std::time::Duration::from_secs(15))?;
-    let response = client
-        .get(format!("{base_url}/models"))
-        .bearer_auth(api_key)
-        .send()
-        .await?;
-    let status = response.status();
-    let payload: Value = response.json().await.unwrap_or_default();
-    if !status.is_success() {
-        let message = payload
-            .get("error")
-            .and_then(|e| e.get("message"))
-            .and_then(Value::as_str)
-            .unwrap_or("AI provider rejected the connection");
-        return Err(ApiError::bad_request(message));
-    }
-    let model_available = payload
-        .get("data")
-        .and_then(Value::as_array)
-        .map(|models| {
-            models
-                .iter()
-                .any(|item| item.get("id").and_then(Value::as_str) == Some(body.model.trim()))
-        })
-        .unwrap_or(false);
+    let models = crate::ai::fetch_provider_models(base_url, api_key).await?;
+    let model_available = models.iter().any(|model| model.id == body.model.trim());
     let message = if model_available {
         format!(
             "Connection successful; model '{}' is available",
@@ -95,6 +83,20 @@ pub async fn test_connection(
         )
     };
     Ok(Json(TestConnectionResponse { ok: true, message }))
+}
+
+/// List the provider's models (filtered to Chat Completions-compatible models)
+/// without persisting anything. The API key is optional so public catalogs
+/// such as OpenCode Go work before the key is saved.
+pub async fn list_models(
+    Json(body): Json<ListModelsRequest>,
+) -> Result<Json<ListModelsResponse>, ApiError> {
+    let base_url = body.base_url.trim();
+    if base_url.is_empty() {
+        return Err(ApiError::bad_request("API URL is required"));
+    }
+    let models = crate::ai::fetch_provider_models(base_url, body.api_key.trim()).await?;
+    Ok(Json(ListModelsResponse { models }))
 }
 
 pub async fn suggest_tags(

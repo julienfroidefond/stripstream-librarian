@@ -17,6 +17,7 @@ import { GET as getSetting, POST as postSetting } from "@/app/api/settings/[key]
 import { POST as clear } from "@/app/api/settings/cache/clear/route";
 import { GET as stats } from "@/app/api/settings/cache/stats/route";
 import { POST as testAiTagging } from "@/app/api/settings/ai_tagging/test/route";
+import { POST as listAiModels } from "@/app/api/settings/ai_tagging/models/route";
 import { GET as listMappings, POST as createMapping } from "@/app/api/settings/status-mappings/route";
 import { DELETE as deleteMapping } from "@/app/api/settings/status-mappings/[id]/route";
 
@@ -96,6 +97,30 @@ describe("/api/settings/ai_tagging/test", () => {
     const res = await testAiTagging(jsonRequest("/api/settings/ai_tagging/test", { method: "POST", body: { provider: "openai" } }));
     expect(mockApi).toHaveBeenCalledWith("/settings/ai_tagging/test", expect.objectContaining({ method: "POST" }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe("/api/settings/ai_tagging/models", () => {
+  it("POST forwards the base URL and API key", async () => {
+    mockApi.mockResolvedValue({ models: [{ id: "deepseek-v4.1-flash", name: "DeepSeek" }] });
+    const res = await listAiModels(
+      jsonRequest("/api/settings/ai_tagging/models", {
+        method: "POST",
+        body: { base_url: "https://opencode.ai/inference/go/openai/v1", api_key: "oc_sk_test" },
+      }),
+    );
+    expect(mockApi).toHaveBeenCalledWith("/settings/ai_tagging/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        base_url: "https://opencode.ai/inference/go/openai/v1",
+        api_key: "oc_sk_test",
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      models: [{ id: "deepseek-v4.1-flash", name: "DeepSeek" }],
+    });
   });
 });
 
