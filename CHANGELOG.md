@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.213 — 2026-12-18
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump @types/react ([#380](https://github.com/julienfroidefond/stripstream-librarian/pull/380))
+
+</details>
+
 ## v3.32.212 — 2026-12-17
 
 <details>
