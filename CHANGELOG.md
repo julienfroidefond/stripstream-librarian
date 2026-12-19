@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.216 — 2026-12-19
+
+### Corrections
+
+- **ai** — show loaded models in a visible select ([#382](https://github.com/julienfroidefond/stripstream-librarian/pull/382))
+
 ## v3.32.215 — 2026-12-18
 
 ### Nouveautés
