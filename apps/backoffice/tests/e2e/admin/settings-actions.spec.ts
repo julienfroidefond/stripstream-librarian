@@ -97,6 +97,10 @@ test.describe("paramètres — actions locales", () => {
     await expect(
       page.locator('#ai-model-options option[value="deepseek-v4.1-flash"]')
     ).toHaveCount(1);
+    const picker = page.getByLabel("Available models");
+    await expect(picker).toBeVisible();
+    await picker.selectOption("deepseek-v4.1-flash");
+    await expect(page.locator("#ai-model")).toHaveValue("deepseek-v4.1-flash");
     await page.locator("#ai-model").fill("manual-model");
     await page.locator("#ai-model").blur();
     await expect(page.locator("#ai-model")).toHaveValue("manual-model");
