@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.219 — 2026-12-21
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump zip from 9.9.0 to 9.10.0 in the rust-non-major group ([#383](https://github.com/julienfroidefond/stripstream-librarian/pull/383))
+
+</details>
+
 ## v3.32.218 — 2026-12-21
 
 <details>
