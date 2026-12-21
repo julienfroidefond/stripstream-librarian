@@ -41,7 +41,7 @@ uuid = { version = "1.27", features = ["serde", "v4"] }
 natord = "1.0"
 pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_latest", "image_latest", "thread_safe"] }
 unrar = "0.5"
-walkdir = "2.5"
+walkdir = "3.1"
 webp = "0.3"
 utoipa = { version = "6.0", features = ["uuid", "chrono"] }
 utoipa-swagger-ui = "10.0"
