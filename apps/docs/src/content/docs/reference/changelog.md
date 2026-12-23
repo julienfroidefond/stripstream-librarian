@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.221 — 2026-12-23
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump es-toolkit from 1.52.0 to 1.54.0 in /apps/backoffice ([#388](https://github.com/julienfroidefond/stripstream-librarian/pull/388))
+
+</details>
+
 ## v3.32.220 — 2026-12-22
 
 <details>
