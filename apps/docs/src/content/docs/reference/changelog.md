@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.225 — 2026-12-23
+
+### Nouveautés
+
+- **genres** — save AI suggestions per series or all at once ([#393](https://github.com/julienfroidefond/stripstream-librarian/pull/393))
+
 ## v3.32.224 — 2026-12-23
 
 <details>
