@@ -1559,6 +1559,11 @@ const fr = {
   "genres.aiError": "Impossible de générer les tags. Vérifiez la configuration IAG.",
   "genres.aiApplyAge": "Définir l'âge minimum à {{age}}",
   "genres.aiAgeSuccess": "Âge minimum mis à jour.",
+  "genres.aiSaveAll": "Tout enregistrer",
+  "genres.aiSaveSeries": "Enregistrer",
+  "genres.aiSaving": "Enregistrement...",
+  "genres.aiApplied": "Suggestions enregistrées.",
+  "genres.aiSaveError": "Impossible d'enregistrer les suggestions.",
 
   // Settings - Torrent Import
   "settings.torrentImport": "Import automatique",

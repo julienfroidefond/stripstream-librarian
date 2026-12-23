@@ -12,16 +12,20 @@
  *
  * - one write vocabulary (`GenreWrite`) routed to the browser API;
  * - the **subject** of a genre write is the genre name (the API writes per
- *   genre), and the subject of an age write is the series' own age key:
- *   distinct subjects run in parallel, writes on one subject are serialised,
+ *   genre), the subject of an age write is the series' own age key, and a
+ *   batch (all AI suggestions, or one series' suggestions) has its own subject
+ *   (`batchSubject()`) held until the whole batch and its aftermath settle;
+ * - distinct subjects run in parallel, writes on one subject are serialised,
  *   and an identical write (same verb, same arguments, sorted series ids) is
  *   coalesced onto the in-flight request;
  * - `busy(genre)` is true from the call until every write on that genre has
  *   settled, **including** the caller's optional aftermath;
  * - one failure policy: the write resolves `false`, `onError` surfaces the
- *   error and the next write on the same subject still runs. The store never
- *   reloads the page — reconciling the browse read model (ADR 0028) is the
- *   caller's job, passed as the write's aftermath.
+ *   error and the next write on the same subject still runs. A batch reports
+ *   at most one `onError` for the whole batch while keeping every accepted
+ *   write (`outcome.succeeded`) so the caller can prune only what applied. The
+ *   store never reloads the page — reconciling the browse read model
+ *   (ADR 0028) is the caller's job, passed as the write's aftermath.
  */
 
 export type GenreWrite =
@@ -38,6 +42,26 @@ export type GenreWrite =
 /** Subject key of a minimum-age write (its own queue, not a genre name). */
 export function minAgeSubject(seriesId: string): string {
   return `min-age\u0000${seriesId}`;
+}
+
+/** Subject key of a whole AI-suggestion batch (a series or all cards). */
+export function batchSubject(): string {
+  return "batch\u0000";
+}
+
+/** What one `runAll` produced. `ok` means every write was accepted. */
+export interface GenreBatchOutcome {
+  readonly ok: boolean;
+  /** Writes the server accepted. */
+  readonly applied: number;
+  /** Writes the server rejected. */
+  readonly failed: number;
+  /** The last failure, when any. */
+  readonly error: unknown;
+  /** The accepted writes, in input order. */
+  readonly succeeded: readonly GenreWrite[];
+  /** The rejected writes, in input order (kept for retry). */
+  readonly failedWrites: readonly GenreWrite[];
 }
 
 /** The slice of the browser API the store writes through. */
@@ -79,6 +103,21 @@ export interface GenreActionStore {
    * `onError`. Confirmations belong to the caller.
    */
   run(write: GenreWrite, after?: () => Promise<void> | void): Promise<boolean>;
+  /**
+   * Run several writes as one user action (an AI suggestion batch for one
+   * series or every card). Each write keeps its own subject queue and error
+   * policy, so one failure does not cancel the others. `batchSubject()` is
+   * busy from the call until the batch and its aftermath have settled.
+   *
+   * `after` runs once when at least one write was accepted, with the whole
+   * outcome (the caller prunes accepted suggestions and reloads). `onError`
+   * is called at most once for the whole batch, with the last rejected write.
+   * The promise never rejects.
+   */
+  runAll(
+    writes: readonly GenreWrite[],
+    after?: (outcome: GenreBatchOutcome) => Promise<void> | void,
+  ): Promise<GenreBatchOutcome>;
 }
 
 /** Stable identity of one write, used to coalesce a burst of identical calls. */
@@ -112,60 +151,87 @@ function subjectOf(write: GenreWrite): string {
   }
 }
 
+interface SettledWrite {
+  readonly ok: boolean;
+  readonly error: unknown;
+}
+
+function emptyOutcome(): GenreBatchOutcome {
+  return {
+    ok: true,
+    applied: 0,
+    failed: 0,
+    error: null,
+    succeeded: [],
+    failedWrites: [],
+  };
+}
+
 export function createGenreActionStore({
   api,
   onError,
 }: GenreActionStoreOptions): GenreActionStore {
   const listeners = new Set<() => void>();
   /** Identical writes currently queued or running, by `writeKey`. */
-  const inFlight = new Map<string, Promise<boolean>>();
-  /** Tail of the queue per subject (genre name). */
+  const inFlight = new Map<string, Promise<SettledWrite>>();
+  /** Returned promises of `run`, so coalesced callers share one identity. */
+  const runInFlight = new Map<string, Promise<boolean>>();
+  /** Tail of the queue per subject (genre name, age or batch). */
   const locks = new Map<string, Promise<void>>();
   /** Number of queued or running writes per subject. */
   const pending = new Map<string, number>();
+  /** The batch in flight, if any: a second call joins the same work. */
+  let runningBatch: Promise<GenreBatchOutcome> | null = null;
   let revision = 0;
 
   function notify() {
     for (const listener of Array.from(listeners)) listener();
   }
 
-  function bump(genre: string, delta: number) {
-    const next = (pending.get(genre) ?? 0) + delta;
-    if (next > 0) pending.set(genre, next);
-    else pending.delete(genre);
+  function bump(subject: string, delta: number) {
+    const next = (pending.get(subject) ?? 0) + delta;
+    if (next > 0) pending.set(subject, next);
+    else pending.delete(subject);
     revision += 1;
     notify();
+  }
+
+  function report(error: unknown, write: GenreWrite) {
+    try {
+      onError?.(error, write);
+    } catch {
+      // A broken toast must not break the subject's queue.
+    }
+  }
+
+  async function dispatch(write: GenreWrite): Promise<void> {
+    switch (write.type) {
+      case "rename":
+        await api.rename(write.from, write.to);
+        break;
+      case "delete":
+        await api.remove(write.name);
+        break;
+      case "assign":
+        await api.assign(write.genre, [...write.seriesIds]);
+        break;
+      case "applySuggestion":
+        await api.assign(write.genre, [write.seriesId]);
+        break;
+      case "applyAgeSuggestion":
+        await api.setMinAge(write.seriesId, write.minAge);
+        break;
+    }
   }
 
   async function perform(
     write: GenreWrite,
     after?: () => Promise<void> | void,
-  ): Promise<boolean> {
+  ): Promise<SettledWrite> {
     try {
-      switch (write.type) {
-        case "rename":
-          await api.rename(write.from, write.to);
-          break;
-        case "delete":
-          await api.remove(write.name);
-          break;
-        case "assign":
-          await api.assign(write.genre, [...write.seriesIds]);
-          break;
-        case "applySuggestion":
-          await api.assign(write.genre, [write.seriesId]);
-          break;
-        case "applyAgeSuggestion":
-          await api.setMinAge(write.seriesId, write.minAge);
-          break;
-      }
+      await dispatch(write);
     } catch (error) {
-      try {
-        onError?.(error, write);
-      } catch {
-        // A broken toast must not break the subject's queue.
-      }
-      return false;
+      return { ok: false, error };
     }
 
     try {
@@ -174,10 +240,14 @@ export function createGenreActionStore({
       // The API already accepted the write; the caller's read policy owns its
       // own errors (the page reload toasts them). Keep the queue alive.
     }
-    return true;
+    return { ok: true, error: null };
   }
 
-  function run(write: GenreWrite, after?: () => Promise<void> | void): Promise<boolean> {
+  /** Queue and run one write on its subject; the caller owns error reporting. */
+  function start(
+    write: GenreWrite,
+    after?: () => Promise<void> | void,
+  ): Promise<SettledWrite> {
     const key = writeKey(write);
     const running = inFlight.get(key);
     if (running) return running;
@@ -206,6 +276,79 @@ export function createGenreActionStore({
     return result;
   }
 
+  function run(write: GenreWrite, after?: () => Promise<void> | void): Promise<boolean> {
+    const key = writeKey(write);
+    const running = runInFlight.get(key);
+    if (running) return running;
+
+    const promise = start(write, after).then(settled => {
+      if (!settled.ok) report(settled.error, write);
+      return settled.ok;
+    });
+    runInFlight.set(key, promise);
+    void promise.then(() => {
+      if (runInFlight.get(key) === promise) runInFlight.delete(key);
+    });
+    return promise;
+  }
+
+  async function performBatch(
+    writes: readonly GenreWrite[],
+    batchKey: string,
+    after?: (outcome: GenreBatchOutcome) => Promise<void> | void,
+  ): Promise<GenreBatchOutcome> {
+    try {
+      const settled = await Promise.all(writes.map(write => start(write)));
+      const succeeded: GenreWrite[] = [];
+      const failedWrites: GenreWrite[] = [];
+      let error: unknown = null;
+      settled.forEach((result, index) => {
+        if (result.ok) {
+          succeeded.push(writes[index]);
+        } else {
+          failedWrites.push(writes[index]);
+          error = result.error;
+        }
+      });
+      const outcome: GenreBatchOutcome = {
+        ok: failedWrites.length === 0,
+        applied: succeeded.length,
+        failed: failedWrites.length,
+        error,
+        succeeded,
+        failedWrites,
+      };
+      if (outcome.failed > 0) {
+        report(outcome.error, failedWrites[failedWrites.length - 1]);
+      }
+      if (outcome.applied > 0) {
+        try {
+          await after?.(outcome);
+        } catch {
+          // Same contract as `run`: the batch is already accepted.
+        }
+      }
+      return outcome;
+    } finally {
+      runningBatch = null;
+      bump(batchKey, -1);
+    }
+  }
+
+  function runAll(
+    writes: readonly GenreWrite[],
+    after?: (outcome: GenreBatchOutcome) => Promise<void> | void,
+  ): Promise<GenreBatchOutcome> {
+    if (writes.length === 0) return Promise.resolve(emptyOutcome());
+    if (runningBatch) return runningBatch;
+
+    const batchKey = batchSubject();
+    bump(batchKey, 1);
+    const promise = performBatch(writes, batchKey, after);
+    runningBatch = promise;
+    return promise;
+  }
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -220,5 +363,6 @@ export function createGenreActionStore({
       return (pending.get(genre) ?? 0) > 0;
     },
     run,
+    runAll,
   };
 }

@@ -24,7 +24,11 @@ import {
   type GenreFilterMode,
   type GenreSelection,
 } from "@/lib/genres/browse";
-import { minAgeSubject } from "@/lib/genres/actions";
+import { batchSubject, minAgeSubject } from "@/lib/genres/actions";
+import {
+  pruneAppliedSuggestions,
+  suggestionsWrites,
+} from "@/lib/genres/suggestions";
 import { matchesSearchText } from "@/lib/utils/search";
 import { useTranslation } from "@/lib/i18n/context";
 import { JacketGrid } from "@/app/components/motion/JacketGrid";
@@ -200,7 +204,7 @@ function GenreSeriesModal({
 
 export function GenresClient({ initialBrowse, libraries }: Props) {
   const { t } = useTranslation();
-  const { busy, run } = useGenreActions();
+  const { busy, run, runAll } = useGenreActions();
   const [activeGenreModal, setActiveGenreModal] = useState<string | null>(null);
   const [genreFilter, setGenreFilter] = useState("");
 
@@ -378,22 +382,35 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
   };
 
   const handleApplyAiTag = async (seriesId: string, genre: string) => {
-    await run({ type: "applySuggestion", genre, seriesId }, async () => {
-      setAiSuggestions(prev => prev
-        .map(s => s.series_id === seriesId ? { ...s, tags: s.tags.filter(tag => tag !== genre) } : s)
-        .filter(s => s.tags.length > 0 || s.min_age != null));
+    const write = { type: "applySuggestion", genre, seriesId } as const;
+    await run(write, async () => {
+      setAiSuggestions(prev => pruneAppliedSuggestions(prev, [write]));
       await reload();
       toast(t("genres.assignSuccess", { count: "1", plural: "" }));
     });
   };
 
   const handleApplyAiAge = async (seriesId: string, minAge: number) => {
-    await run({ type: "applyAgeSuggestion", seriesId, minAge }, async () => {
-      setAiSuggestions(prev => prev
-        .map(s => s.series_id === seriesId ? { ...s, min_age: null } : s)
-        .filter(s => s.tags.length > 0 || s.min_age != null));
+    const write = { type: "applyAgeSuggestion", seriesId, minAge } as const;
+    await run(write, async () => {
+      setAiSuggestions(prev => pruneAppliedSuggestions(prev, [write]));
       await reload();
       toast(t("genres.aiAgeSuccess"));
+    });
+  };
+
+  /**
+   * Save every suggestion of one card or every card in one batch. Only writes
+   * the server accepted are pruned; on a partial failure the rejected tags and
+   * age stay visible for retry and the store reports the single error toast.
+   */
+  const saveAiSuggestions = async (suggestions: readonly AiSuggestion[]) => {
+    const writes = suggestionsWrites(suggestions);
+    if (writes.length === 0) return;
+    await runAll(writes, async outcome => {
+      setAiSuggestions(prev => pruneAppliedSuggestions(prev, outcome.succeeded));
+      await reload();
+      if (outcome.ok) toast(t("genres.aiApplied"));
     });
   };
 
@@ -707,7 +724,7 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
               </button>
               <button
                 onClick={handleAiSuggest}
-                disabled={aiLoading}
+                disabled={aiLoading || busy(batchSubject())}
                 className="h-9 rounded-xl border border-highlight/40 bg-highlight/10 px-4 text-xs font-medium text-highlight hover:bg-highlight/20 disabled:opacity-50 transition-colors shrink-0"
               >
                 {aiLoading ? t("common.loading") : t("genres.aiSuggestSelected", { count: String(selected.size), plural: selected.size !== 1 ? "s" : "" })}
@@ -722,7 +739,17 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
                 <p className="text-sm font-semibold text-highlight">{t("genres.aiSuggestions")}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{t("genres.aiSuggested")}</p>
               </div>
-              <span className="rounded-lg bg-highlight/10 px-2 py-1 text-xs font-medium text-highlight">{aiSuggestions.length}</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="rounded-lg bg-highlight/10 px-2 py-1 text-xs font-medium text-highlight">{aiSuggestions.length}</span>
+                <button
+                  type="button"
+                  onClick={() => void saveAiSuggestions(aiSuggestions)}
+                  disabled={busy(batchSubject())}
+                  className="h-8 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {busy(batchSubject()) ? t("genres.aiSaving") : t("genres.aiSaveAll")}
+                </button>
+              </div>
             </div>
             <div className="grid gap-2 md:grid-cols-2">
               {aiSuggestions.map(suggestion => {
@@ -734,7 +761,17 @@ export function GenresClient({ initialBrowse, libraries }: Props) {
                     : `${minAge}+`;
                 return (
                   <div key={suggestion.series_id} className="rounded-xl border border-highlight/20 bg-background/60 p-3">
-                    <span className="block truncate text-sm font-medium">{suggestion.name}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate text-sm font-medium">{suggestion.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => void saveAiSuggestions([suggestion])}
+                        disabled={busy(batchSubject())}
+                        className="shrink-0 rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        {t("genres.aiSaveSeries")}
+                      </button>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {suggestion.tags.map(tag => (
                         <button key={tag} onClick={() => handleApplyAiTag(suggestion.series_id, tag)} disabled={busy(tag)} className="mt-2 rounded-full border border-highlight/40 px-2.5 py-1 text-xs text-highlight hover:bg-highlight/20 disabled:opacity-50">
