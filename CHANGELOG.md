@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.224 — 2026-12-23
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump pdfium-render from 0.9.7 to 0.9.8 ([#392](https://github.com/julienfroidefond/stripstream-librarian/pull/392))
+
+</details>
+
 ## v3.32.223 — 2026-12-23
 
 <details>
