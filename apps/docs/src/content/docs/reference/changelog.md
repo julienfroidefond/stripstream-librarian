@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.223 — 2026-12-23
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump libc ([#391](https://github.com/julienfroidefond/stripstream-librarian/pull/391))
+
+</details>
+
 ## v3.32.222 — 2026-12-23
 
 <details>
