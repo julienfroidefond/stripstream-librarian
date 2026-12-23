@@ -30,14 +30,15 @@ function browseResponse(
 }
 
 test.describe("genres — actions de l'atelier", () => {
-  test("tag individuel, tout sélectionner/désélectionner et suggestion IA", async ({ page }) => {
-    test.setTimeout(90_000);
+  test("tag individuel, tout sélectionner/désélectionner et enregistrement des suggestions IA", async ({ page }) => {
+    test.setTimeout(120_000);
 
     const token = uniqueName("E2E genre actions");
     const first = await createMetadataSeries({ name: `${token} A` });
     const second = await createMetadataSeries({ name: `${token} B` });
     const manualGenre = uniqueName("E2E Manual Genre");
     const aiGenre = uniqueName("E2E AI Genre");
+    const aiBulkGenre = uniqueName("E2E AI Bulk Genre");
 
     try {
       await page.goto("/genres");
@@ -80,18 +81,17 @@ test.describe("genres — actions de l'atelier", () => {
       await assignReload;
 
       // Suggestion IA mockée : aucun appel au provider réel.
-      await secondCheckbox.check();
+      let suggestions = [
+        { series_id: second.seriesId, name: second.name, tags: [aiGenre], min_age: 12 },
+      ];
       await page.route("**/api/genres/ai-suggest", async (route) => {
-        await route.fulfill({
-          json: {
-            suggestions: [
-              { series_id: second.seriesId, name: second.name, tags: [aiGenre], min_age: 12 },
-            ],
-          },
-        });
+        await route.fulfill({ json: { suggestions } });
       });
+      await secondCheckbox.check();
       await page.getByRole("button", { name: "Suggest for 1 series", exact: true }).click();
       await expect(page.getByText("Tag and age suggestions", { exact: true })).toBeVisible();
+
+      // Tag seul via la puce, puis enregistrement par série pour l'âge restant.
       const applyReload = browseResponse(
         page,
         params => params.get("untagged") === "true" && params.get("q") === token,
@@ -104,16 +104,63 @@ test.describe("genres — actions de l'atelier", () => {
         .toContain(aiGenre);
       await applyReload;
       await expect(page.getByText("Tag and age suggestions", { exact: true })).toBeVisible();
-      const applyAgeReload = browseResponse(
+      const saveSeriesReload = browseResponse(
         page,
         params => params.get("untagged") === "true" && params.get("q") === token,
       );
-      await page.getByRole("button", { name: /^12\+/ }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect
         .poll(async () => (await getSeriesMetadata(second.seriesId)).min_age)
         .toBe(12);
       await expect(page.getByText("Tag and age suggestions", { exact: true })).toHaveCount(0);
-      await applyAgeReload;
+      await saveSeriesReload;
+
+      // « Tout enregistrer » applique les suggestions de plusieurs séries.
+      const allResponse = browseResponse(page, params => !params.has("untagged"));
+      await page.getByRole("button", { name: /^All\s*\(/ }).click();
+      await allResponse;
+      suggestions = [
+        {
+          series_id: first.seriesId,
+          name: first.name,
+          tags: [aiBulkGenre],
+          min_age: 16,
+        },
+        {
+          series_id: second.seriesId,
+          name: second.name,
+          tags: [aiBulkGenre],
+          min_age: 18,
+        },
+      ];
+      await firstCheckbox.check();
+      await secondCheckbox.check();
+      await page.getByRole("button", { name: "Suggest for 2 series", exact: true }).click();
+      await expect(page.getByText("Tag and age suggestions", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save all", exact: true })).toBeVisible();
+      const saveAllReload = browseResponse(page, params => params.get("q") === token);
+      await page.getByRole("button", { name: "Save all", exact: true }).click();
+      await expect
+        .poll(async () => {
+          const [firstMeta, secondMeta] = await Promise.all([
+            getSeriesMetadata(first.seriesId),
+            getSeriesMetadata(second.seriesId),
+          ]);
+          return {
+            firstGenres: firstMeta.genres,
+            firstAge: firstMeta.min_age,
+            secondGenres: secondMeta.genres,
+            secondAge: secondMeta.min_age,
+          };
+        })
+        .toEqual({
+          firstGenres: expect.arrayContaining([manualGenre, aiBulkGenre]),
+          firstAge: 16,
+          secondGenres: expect.arrayContaining([aiGenre, aiBulkGenre]),
+          secondAge: 18,
+        });
+      await expect(page.getByText("Tag and age suggestions", { exact: true })).toHaveCount(0);
+      await saveAllReload;
     } finally {
       await removeMetadataSeries(first);
       await removeMetadataSeries(second);

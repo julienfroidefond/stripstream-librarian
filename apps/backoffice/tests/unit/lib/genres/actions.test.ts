@@ -2,9 +2,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  batchSubject,
   createGenreActionStore,
   minAgeSubject,
   type GenreActionsApi,
+  type GenreBatchOutcome,
+  type GenreWrite,
 } from "@/lib/genres/actions";
 
 function deferred<T = void>() {
@@ -151,7 +154,9 @@ describe("createGenreActionStore", () => {
     const settled = store.run({ type: "rename", from: "Action", to: "Aventure" }, after);
     await Promise.resolve();
     write.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 10 && after.mock.calls.length === 0; i++) {
+      await Promise.resolve();
+    }
 
     expect(after).toHaveBeenCalledTimes(1);
     expect(store.busy("Action")).toBe(true);
@@ -288,5 +293,140 @@ describe("createGenreActionStore", () => {
 
     expect(received).toEqual(["s1", "s2"]);
     expect(received).not.toBe(seriesIds);
+  });
+
+  it("runs a batch, reports one failure and returns every accepted write", async () => {
+    const api = makeApi();
+    const error = new Error("boom");
+    vi.mocked(api.assign)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(error);
+    vi.mocked(api.setMinAge).mockResolvedValueOnce({ min_age: 12 });
+    const onError = vi.fn();
+    const store = createGenreActionStore({ api, onError });
+    const writes: GenreWrite[] = [
+      { type: "applySuggestion", genre: "Action", seriesId: "s1" },
+      { type: "applySuggestion", genre: "Aventure", seriesId: "s1" },
+      { type: "applyAgeSuggestion", seriesId: "s1", minAge: 12 },
+    ];
+    const after = vi.fn();
+
+    const outcome = await store.runAll(writes, after);
+
+    expect(outcome).toEqual({
+      ok: false,
+      applied: 2,
+      failed: 1,
+      error,
+      succeeded: [writes[0], writes[2]],
+      failedWrites: [writes[1]],
+    });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(error, writes[1]);
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(after).toHaveBeenCalledWith(outcome);
+    expect(store.busy(batchSubject())).toBe(false);
+    expect(store.busy("Action")).toBe(false);
+    expect(store.busy("Aventure")).toBe(false);
+    expect(store.busy(minAgeSubject("s1"))).toBe(false);
+  });
+
+  it("keeps the batch busy until its aftermath settles", async () => {
+    const api = makeApi();
+    const write = deferred();
+    const aftermath = deferred();
+    vi.mocked(api.assign).mockReturnValueOnce(write.promise);
+    const store = createGenreActionStore({ api });
+    const after = vi.fn((_outcome: GenreBatchOutcome) => aftermath.promise);
+
+    const batch = store.runAll(
+      [{ type: "applySuggestion", genre: "Action", seriesId: "s1" }],
+      after,
+    );
+
+    expect(store.busy(batchSubject())).toBe(true);
+    expect(store.busy("Action")).toBe(true);
+    write.resolve();
+    for (let i = 0; i < 10 && after.mock.calls.length === 0; i++) {
+      await Promise.resolve();
+    }
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(store.busy(batchSubject())).toBe(true);
+
+    aftermath.resolve();
+    await expect(batch).resolves.toMatchObject({ ok: true, applied: 1 });
+    expect(store.busy(batchSubject())).toBe(false);
+  });
+
+  it("skips the batch aftermath when every write fails", async () => {
+    const api = makeApi();
+    const firstError = new Error("first");
+    const secondError = new Error("second");
+    vi.mocked(api.assign)
+      .mockRejectedValueOnce(firstError)
+      .mockRejectedValueOnce(secondError);
+    const onError = vi.fn();
+    const store = createGenreActionStore({ api, onError });
+    const writes: GenreWrite[] = [
+      { type: "applySuggestion", genre: "Action", seriesId: "s1" },
+      { type: "applySuggestion", genre: "Aventure", seriesId: "s1" },
+    ];
+    const after = vi.fn();
+
+    const outcome = await store.runAll(writes, after);
+
+    expect(outcome).toEqual({
+      ok: false,
+      applied: 0,
+      failed: 2,
+      error: secondError,
+      succeeded: [],
+      failedWrites: writes,
+    });
+    expect(after).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(secondError, writes[1]);
+    expect(store.busy(batchSubject())).toBe(false);
+  });
+
+  it("returns an empty batch outcome without writing or running its aftermath", async () => {
+    const api = makeApi();
+    const store = createGenreActionStore({ api });
+    const after = vi.fn();
+
+    await expect(store.runAll([], after)).resolves.toEqual({
+      ok: true,
+      applied: 0,
+      failed: 0,
+      error: null,
+      succeeded: [],
+      failedWrites: [],
+    });
+
+    expect(api.assign).not.toHaveBeenCalled();
+    expect(api.setMinAge).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
+    expect(store.busy(batchSubject())).toBe(false);
+  });
+
+  it("joins a batch already in flight instead of starting a second one", async () => {
+    const api = makeApi();
+    const call = deferred();
+    vi.mocked(api.assign).mockReturnValueOnce(call.promise);
+    const store = createGenreActionStore({ api });
+    const writes: GenreWrite[] = [
+      { type: "applySuggestion", genre: "Action", seriesId: "s1" },
+    ];
+
+    const first = store.runAll(writes);
+    const second = store.runAll(writes);
+
+    expect(second).toBe(first);
+    await Promise.resolve();
+    expect(api.assign).toHaveBeenCalledTimes(1);
+    call.resolve();
+    await expect(first).resolves.toMatchObject({ ok: true, applied: 1 });
+    await expect(second).resolves.toMatchObject({ ok: true, applied: 1 });
+    expect(store.busy(batchSubject())).toBe(false);
   });
 });

@@ -1561,6 +1561,11 @@ const en: Record<TranslationKey, string> = {
   "genres.aiError": "Could not generate tags. Check the AI configuration.",
   "genres.aiApplyAge": "Set minimum age to {{age}}",
   "genres.aiAgeSuccess": "Minimum age updated.",
+  "genres.aiSaveAll": "Save all",
+  "genres.aiSaveSeries": "Save",
+  "genres.aiSaving": "Saving...",
+  "genres.aiApplied": "Suggestions saved.",
+  "genres.aiSaveError": "Could not save the suggestions.",
 
   // Settings - Torrent Import
   "settings.torrentImport": "Auto import",

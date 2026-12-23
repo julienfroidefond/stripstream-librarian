@@ -256,12 +256,16 @@ et appliquer un tag suggéré par l'IA. Le module est pur, sans React :
 - le **sujet** d'une écriture est le nom du genre : deux genres différents partent en parallèle,
   deux écritures sur le même genre sont sérialisées, une écriture identique (ids de séries triés)
   est coalescée sur la requête en vol ;
+- `runAll(writes, after?)` porte les lots de suggestions IA (une série ou toutes) : le sujet
+  `batchSubject()` reste occupé jusqu'à la fin de l'après-écriture, chaque écriture garde son
+  sujet, un seul `onError` remonte par lot et le bilan (`succeeded` / `failedWrites`) permet à
+  `lib/genres/suggestions.ts` de ne retirer que les suggestions acceptées ;
 - `busy(genre)` couvre l'écriture **et** la continuation d'après-écriture (`run(write, after)`),
   pas seulement la requête ;
 - un échec se règle sur `false`, remonte à `onError` (toast) et n'exécute pas la continuation ;
   le store ne relit jamais la page.
 
-`app/(app)/genres/useGenreActions.ts` expose `busy` / `run` à `GenresClient` via
+`app/(app)/genres/useGenreActions.ts` expose `busy` / `run` / `runAll` à `GenresClient` via
 `useSyncExternalStore`. Le composant garde l'après-écriture : transition de sélection
 (`lib/genres/browse.ts`), relecture `/genres/browse` (ADR 0028) et toast de succès. Aucun appel
 `browserApi.genres.rename/remove/assign` direct, aucun booléen `busy` global.
