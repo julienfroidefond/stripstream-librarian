@@ -8,6 +8,16 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.222 — 2026-12-23
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **deps** — bump domutils from 4.0.2 to 4.1.2 in /apps/backoffice ([#389](https://github.com/julienfroidefond/stripstream-librarian/pull/389))
+- **deps** — bump postcss-selector-parser in /apps/docs ([#390](https://github.com/julienfroidefond/stripstream-librarian/pull/390))
+
+</details>
+
 ## v3.32.221 — 2026-12-23
 
 <details>
