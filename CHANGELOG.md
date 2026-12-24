@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.226 — 2026-12-24
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump tokio ([#394](https://github.com/julienfroidefond/stripstream-librarian/pull/394))
+
+</details>
+
 ## v3.32.225 — 2026-12-23
 
 ### Nouveautés
