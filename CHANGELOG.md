@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.228 — 2026-12-25
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump @astrojs/starlight from 0.43.3 to 0.43.4 in /apps/docs ([#396](https://github.com/julienfroidefond/stripstream-librarian/pull/396))
+
+</details>
+
 ## v3.32.227 — 2026-12-25
 
 <details>
