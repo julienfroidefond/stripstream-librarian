@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.227 — 2026-12-25
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump astro in /apps/docs in the docs-non-major group ([#395](https://github.com/julienfroidefond/stripstream-librarian/pull/395))
+
+</details>
+
 ## v3.32.226 — 2026-12-24
 
 <details>
