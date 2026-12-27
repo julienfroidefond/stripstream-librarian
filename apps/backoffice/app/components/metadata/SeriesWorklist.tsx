@@ -9,10 +9,14 @@ import { Button, toast } from "@/app/components/ui";
 import { getBookCoverUrl, type SeriesDto, type SeriesGapsDto } from "@/lib/api";
 import { browserApi, browserErrorMessage } from "@/lib/api/browser";
 import { useTranslation } from "@/lib/i18n/context";
-import { EMPTY_SERIES_DRAFT, isSeriesDraftEmpty, seriesFillBody, type SeriesDraft } from "@/lib/metadata/fill";
+import { KNOWN_SERIES_STATUSES, seriesStatusLabels } from "@/lib/catalog/filters";
+import { EMPTY_SERIES_DRAFT, isDraftEmpty, seriesFillBody, type SeriesDraft } from "@/lib/metadata/fill";
 import { gapDefs, seriesGapsFromDto, type GapDef } from "@/lib/metadata/gaps";
-import { AgeField, GenresField, TagsField, TextField } from "./fields";
+import { canSuggest, seriesSuggestionDraft, seriesSuggestionFor } from "@/lib/metadata/suggestions";
+import { SuggestionActions, SuggestionStrip } from "./AiSuggestions";
+import { AgeField, GenresField, SelectField, TagsField, TextField } from "./fields";
 import { GapEditor } from "./GapEditor";
+import { useSuggestedDraft, useSuggestions, type SuggestionActionsApi, type Suggestions } from "./useSuggestions";
 import { WorklistRow } from "./WorklistRow";
 
 function coverOf(series: SeriesDto): string | null {
@@ -39,9 +43,31 @@ function useGenreNames(needed: boolean): string[] {
   return names;
 }
 
-function SeriesGapEditor({ series, missing }: { series: SeriesDto; missing: readonly GapDef[] }) {
+const suggestionsApi: SuggestionActionsApi<SeriesDraft> = {
+  empty: EMPTY_SERIES_DRAFT,
+  async ask(ids, locale) {
+    const { suggestions } = await browserApi.metadata.aiSuggestSeries(ids, locale);
+    return suggestions.map((suggestion) => [suggestion.id, seriesSuggestionDraft(suggestion)]);
+  },
+  async save(id, draft) {
+    const current = await browserApi.series.metadata(id);
+    const wanted = seriesSuggestionFor(current, draft);
+    if (!isDraftEmpty(wanted)) await browserApi.series.update(id, seriesFillBody(current, wanted));
+  },
+};
+
+function SeriesGapEditor({
+  series,
+  missing,
+  ai,
+}: {
+  series: SeriesDto;
+  missing: readonly GapDef[];
+  ai: Suggestions<SeriesDraft>;
+}) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<SeriesDraft>(EMPTY_SERIES_DRAFT);
+  const suggestion = ai.drafts.get(series.series_id);
+  const [draft, setDraft] = useSuggestedDraft(EMPTY_SERIES_DRAFT, suggestion);
   const lacks = (value: string) => missing.some((gap) => gap.value === value);
   const genres = useGenreNames(lacks("no_genre"));
   const set = (patch: Partial<SeriesDraft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -50,15 +76,19 @@ function SeriesGapEditor({ series, missing }: { series: SeriesDto; missing: read
     // The PATCH replaces every field: start from what is stored right now.
     const current = await browserApi.series.metadata(series.series_id);
     await browserApi.series.update(series.series_id, seriesFillBody(current, draft));
+    ai.dismiss(series.series_id);
   };
 
   return (
     <GapEditor
       missing={missing}
-      empty={isSeriesDraftEmpty(draft)}
+      empty={isDraftEmpty(draft)}
       onSave={save}
       sheetHref={`/series/${series.series_id}`}
       providerOnlyNote={(fields) => t("metadata.providerOnly", { fields })}
+      onSuggest={canSuggest("series", missing) ? () => ai.suggest([series.series_id]) : undefined}
+      suggesting={ai.loading}
+      suggested={suggestion !== undefined}
     >
       {(pending) => (
         <>
@@ -111,6 +141,25 @@ function SeriesGapEditor({ series, missing }: { series: SeriesDto; missing: read
               label={t("metadata.missing.minAge")}
               value={draft.minAge}
               onChange={(minAge) => set({ minAge })}
+              disabled={pending}
+            />
+          )}
+          {lacks("no_status") && (
+            <SelectField
+              label={t("metadata.missing.status")}
+              value={draft.status}
+              options={KNOWN_SERIES_STATUSES.map((status) => ({ value: status, label: t(`seriesStatus.${status}`) }))}
+              onChange={(status) => set({ status })}
+              disabled={pending}
+            />
+          )}
+          {lacks("no_total_volumes") && (
+            <TextField
+              numeric
+              label={t("metadata.missing.totalVolumes")}
+              placeholder="12"
+              value={draft.totalVolumes}
+              onChange={(totalVolumes) => set({ totalVolumes })}
               disabled={pending}
             />
           )}
@@ -167,14 +216,20 @@ export function SeriesWorklist({ series, gaps, view, libraryNames }: SeriesWorkl
   // the modal still shows its sync report.
   const [searched, setSearched] = useState<{ series: SeriesDto; attempt: number } | null>(null);
   const gapsById = new Map(gaps.map((entry) => [entry.series_id, entry]));
+  const ai = useSuggestions(suggestionsApi);
+  const statuses = seriesStatusLabels(t);
+  const rows = series.map((item) => {
+    const detail = gapsById.get(item.series_id);
+    const values = detail?.gaps ?? seriesGapsFromDto(item);
+    return { item, detail, values, missing: gapDefs("series", values, view) };
+  });
+  const askable = rows.filter(({ missing }) => canSuggest("series", missing)).map(({ item }) => item.series_id);
 
   return (
     <>
-      <ul>
-        {series.map((item) => {
-          const detail = gapsById.get(item.series_id);
-          const values = detail?.gaps ?? seriesGapsFromDto(item);
-          const missing = gapDefs("series", values, view);
+      <SuggestionActions ai={ai} ids={askable} />
+      <ul className="border-t border-border">
+        {rows.map(({ item, detail, values, missing }) => {
           const provider = detail?.link_provider ?? item.metadata_provider;
           const source = provider
             ? t("metadata.linkedWith", { provider: providerLabel(provider) })
@@ -203,9 +258,10 @@ export function SeriesWorklist({ series, gaps, view, libraryNames }: SeriesWorkl
                   </Button>
                 )
               }
+              suggestion={<SuggestionStrip tab="series" id={item.series_id} name={item.name} ai={ai} statuses={statuses} />}
             >
               {/* A new set of gaps is a new form: what was saved must not stay typed. */}
-              <SeriesGapEditor key={values.join()} series={item} missing={missing} />
+              <SeriesGapEditor key={values.join()} series={item} missing={missing} ai={ai} />
             </WorklistRow>
           );
         })}

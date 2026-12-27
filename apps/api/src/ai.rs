@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgPool;
 use stripstream_core::http::build_http_client_with_agent;
@@ -41,6 +41,33 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub api_key: String,
     pub model: String,
+}
+
+/// Language of the text the AI writes for the user (reasons, descriptions).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SuggestionLanguage {
+    #[default]
+    Fr,
+    En,
+}
+
+impl SuggestionLanguage {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fr => "French",
+            Self::En => "English",
+        }
+    }
+}
+
+/// Entries of the `suggestions` array of an AI answer (empty when malformed).
+pub fn suggestion_items(answer: &Value) -> &[Value] {
+    answer
+        .get("suggestions")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
 }
 
 /// Load the raw `ai_tagging` settings object.
@@ -318,6 +345,50 @@ pub async fn complete_json(
         .trim();
     serde_json::from_str(json_text)
         .map_err(|e| ApiError::internal(format!("AI returned invalid JSON: {e}")))
+}
+
+/// Fake provider shared by the tests of the AI endpoints.
+#[cfg(test)]
+pub(crate) mod testing {
+    use serde_json::{json, Value};
+    use sqlx::PgPool;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// Enable the AI and make every completion answer `content`. `extra` is
+    /// merged into the settings (a custom prompt, for example).
+    pub(crate) async fn answer_with(pool: &PgPool, content: Value, extra: Value) -> MockServer {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "choices": [{ "message": { "content": content.to_string() } }]
+            })))
+            .mount(&server)
+            .await;
+        sqlx::query(
+            "INSERT INTO app_settings (key, value) VALUES ('ai_tagging', $1 || $2) \
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+        )
+        .bind(json!({ "enabled": true, "api_key": "key", "base_url": server.uri() }))
+        .bind(extra)
+        .execute(pool)
+        .await
+        .unwrap();
+        server
+    }
+
+    /// User prompts the fake provider received.
+    pub(crate) async fn prompts(server: &MockServer) -> Vec<String> {
+        let requests = server.received_requests().await.unwrap();
+        requests
+            .iter()
+            .map(|request| {
+                let body: Value = request.body_json().unwrap();
+                body["messages"][1]["content"].as_str().unwrap().to_string()
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]

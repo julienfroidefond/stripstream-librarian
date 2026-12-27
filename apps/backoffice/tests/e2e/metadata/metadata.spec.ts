@@ -53,4 +53,25 @@ test.describe("métadonnées — fiches à compléter", () => {
       await removeMetadataSeries(series);
     }
   });
+
+  test("accepte une valeur proposée par l'IA", async ({ page }) => {
+    const series = await createMetadataSeries({ name: uniqueName("E2E AI Metadata") });
+    try {
+      // Suggestions mockées : aucun appel au provider réel.
+      await page.route("**/api/metadata/ai-suggest/series", route =>
+        route.fulfill({ json: { suggestions: [{ id: series.seriesId, start_year: 1991, status: "ended" }] } }),
+      );
+      await page.goto(`/metadata?gap=all&q=${encodeURIComponent(series.name)}`);
+      await page.getByRole("button", { name: "Suggest with AI" }).click();
+      await page.getByRole("button", { name: "Accept Year: 1991" }).click();
+      await expect
+        .poll(async () => {
+          const { start_year, status } = await getSeriesMetadata(series.seriesId);
+          return [start_year, status];
+        })
+        .toEqual([1991, null]);
+    } finally {
+      await removeMetadataSeries(series);
+    }
+  });
 });

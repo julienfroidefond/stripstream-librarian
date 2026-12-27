@@ -16,6 +16,8 @@ interface WorklistRowProps {
   onToggle: () => void;
   /** Main action of the row, next to the toggle. */
   action?: ReactNode;
+  /** What the AI proposes, under the row while it is collapsed: the editor shows it otherwise. */
+  suggestion?: ReactNode;
   /** Editor shown under the row while it is expanded. */
   children: ReactNode;
 }
@@ -29,6 +31,7 @@ export function WorklistRow({
   expanded,
   onToggle,
   action,
+  suggestion,
   children,
 }: WorklistRowProps) {
   const { t } = useTranslation();
@@ -73,6 +76,7 @@ export function WorklistRow({
           className="pointer-events-none hidden shrink-0 text-muted-foreground sm:block"
         />
       </div>
+      {!expanded && suggestion}
       {expanded && <div className="pb-6 pt-1 sm:pl-14">{children}</div>}
     </li>
   );

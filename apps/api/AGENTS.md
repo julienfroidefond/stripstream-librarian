@@ -15,7 +15,7 @@ Service HTTP sur le port **7080**. Voir `AGENTS.md` racine pour les conventions 
 | `handlers.rs` | `/health`, `/ready`, `/version`, `/metrics` |
 | `openapi.rs` | `ClientApiDoc` + `AdminApiDoc` (dual spec via utoipa) |
 | `books/` | `mod.rs` (CRUD livres), `pages.rs` (handlers page + miniature à la volée), `renderer.rs` (`PageRenderer` : double cache, verrou, permis, timeout), `files.rs` (fichier courant d'un livre), `download.rs`, `thumbnails.rs` (jobs), `rename.rs` |
-| `metadata/` | `shared_sync.rs`, `batch.rs`/`batch_sync.rs`, `refresh.rs`/`refresh_sync.rs`, `handlers.rs`, `config.rs`, `sync.rs` |
+| `metadata/` | `gaps.rs` (lacunes), `ai.rs` (suggestions IA pour les champs vides, sans écriture), `shared_sync.rs`, `batch.rs`/`batch_sync.rs`, `refresh.rs`/`refresh_sync.rs`, `handlers.rs`, `config.rs`, `sync.rs` |
 | `metadata_providers/` | `mod.rs` (trait + `available_providers` + résolveur), `run.rs` (politique d'exécution : erreurs typées, disjoncteur, ADR 0037), `scoring.rs` (score de correspondance + verdict d'auto-match), `google_books`, `open_library`, `comicvine`, `anilist`, `bdtheque`, `bdphile`, `senscritique` |
 | `integrations/` | `anilist*`, `komga`, `telegram`, `discovery/` |
 | `downloads/` | `prowlarr`, `qbittorrent`, `torrent_client` (port + adaptateur qBittorrent, ADR 0039), `torrent_import`, `torrent_ledger`, `import_pipeline`, `detection`, `missing`, `telegram_monitor`, `rss_poll` |
@@ -24,6 +24,7 @@ Service HTTP sur le port **7080**. Voir `AGENTS.md` racine pour les conventions 
 | `series/` | `catalog/` (le seul modèle de lecture de `SeriesItem`, ADR 0030), `list`, `create`, `merge`, `update`, `archive`, `favorites`, `ratings`, `recommendations`, `related`, `ongoing`, `new_books`, `helpers` |
 | `reading_lists/` | Listes de lecture |
 | `users/` | `accounts.rs`, `auth.rs`, `tokens.rs`, `restrictions.rs` |
+| `ages.rs`, `ages/ai.rs` | Page Âges : liste par âge, écriture groupée, suggestions IA avec leur propre prompt (`age_prompt`) |
 | `libraries.rs`, `search.rs`, `settings.rs`, `stats.rs`, `authors.rs`, `genres.rs`, `responses.rs`, `ai_tagging.rs` | Endpoints transverses |
 | `diagnostics/` | `mod.rs` (`GET /diagnostics` : agrégat versions, services, base, disques, caches, miniatures, jobs, intégrité, bibliothèques) + `database.rs`, `storage.rs`, `jobs.rs`, `integrity.rs`, `runtime.rs`, `probe.rs` (`GET /diagnostics/probe` : intégrations externes + fichiers manquants, **lancé à la demande**). Lecture seule, aucune donnée sensible ; dégrade en 200 avec `database.reachable = false` plutôt qu'en 500. |
 | `tests/` | Tests unitaires + `#[sqlx::test]` (DB temporaire migrée) |

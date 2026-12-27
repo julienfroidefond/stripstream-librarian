@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { GenreInput } from "@/app/components/GenreInput";
+import { SelectionToolbar } from "@/app/components/SeriesBrowse";
 import { Button } from "@/app/components/ui";
 import { useTranslation } from "@/lib/i18n/context";
 
@@ -31,21 +32,7 @@ export function SelectionBar({ count, genres, busy, onAssign, aiLoading, onSugge
   };
 
   return (
-    <div
-      role="region"
-      aria-label={t("genres.selection")}
-      className="sticky bottom-3 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 shadow-xl"
-    >
-      <span className="mr-auto text-sm font-semibold tabular-nums text-foreground">
-        {t("genres.selected", { count: String(count), plural: count !== 1 ? "s" : "" })}
-        <button
-          type="button"
-          onClick={onClear}
-          className="ml-3 font-normal text-muted-foreground transition-colors hover:text-foreground"
-        >
-          {t("genres.deselectAll")}
-        </button>
-      </span>
+    <SelectionToolbar count={count} onClear={onClear}>
       <GenreInput
         className="w-full sm:w-48"
         placement="top"
@@ -69,6 +56,6 @@ export function SelectionBar({ count, genres, busy, onAssign, aiLoading, onSugge
       >
         {aiLoading ? t("genres.aiLoading") : t("genres.aiSuggest")}
       </Button>
-    </div>
+    </SelectionToolbar>
   );
 }

@@ -1,5 +1,6 @@
 /** Browser-side API surface: typed domain functions over one proxy transport. */
 
+import { agesApi } from "./ages";
 import { anilistApi } from "./anilist";
 import { authApi } from "./auth";
 import { booksApi } from "./books";
@@ -76,6 +77,7 @@ export type { ReleaseBlacklistItem, TorrentAddInput } from "./downloads";
 export type { LibraryMonitoringUpdate } from "./libraries";
 
 export const browserApi = {
+  ages: agesApi,
   anilist: anilistApi,
   auth: authApi,
   books: booksApi,

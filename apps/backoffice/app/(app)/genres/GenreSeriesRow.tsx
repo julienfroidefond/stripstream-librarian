@@ -2,40 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { GenreInput } from "@/app/components/GenreInput";
+import { CHIP_CLASS, SuggestionChip } from "@/app/components/SuggestionChip";
 import { getBookCoverUrl, type SeriesDto } from "@/lib/api";
 import type { GenreSuggestion } from "@/lib/api/browser";
 import { batchSubject, minAgeSubject, type GenreWrite } from "@/lib/genres/actions";
 import { useTranslation } from "@/lib/i18n/context";
-
-const CHIP = "rounded-[6px] px-2 py-0.5 text-[13px] disabled:opacity-50";
-
-function SuggestionChip({
-  disabled,
-  title,
-  onClick,
-  children,
-}: {
-  disabled: boolean;
-  title: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label={title}
-      title={title}
-      onClick={onClick}
-      className={`${CHIP} bg-highlight-soft text-highlight outline-dashed outline-1 -outline-offset-1 outline-highlight/60 transition-colors hover:bg-highlight hover:text-highlight-foreground`}
-    >
-      ✓ {children}
-    </button>
-  );
-}
 
 interface GenreSeriesRowProps {
   series: SeriesDto;
@@ -105,7 +79,7 @@ export function GenreSeriesRow({
       </div>
       <div className="col-start-3 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-start-auto">
         {series.genres.map((genre) => (
-          <span key={genre} className={`${CHIP} inline-flex items-center bg-muted text-foreground`}>
+          <span key={genre} className={`${CHIP_CLASS} inline-flex items-center bg-muted text-foreground`}>
             {genre}
             <button
               type="button"
@@ -142,7 +116,7 @@ export function GenreSeriesRow({
             type="button"
             disabled={batchBusy}
             onClick={onDismiss}
-            className={`${CHIP} text-muted-foreground transition-colors hover:text-foreground`}
+            className={`${CHIP_CLASS} text-muted-foreground transition-colors hover:text-foreground`}
           >
             {t("genres.dismiss")}
           </button>
@@ -167,7 +141,7 @@ export function GenreSeriesRow({
             type="button"
             aria-label={t("genres.addTo", { series: series.name })}
             onClick={() => setAdding(true)}
-            className={`${CHIP} text-muted-foreground outline-dashed outline-1 -outline-offset-1 outline-border transition-colors hover:text-foreground hover:outline-muted-foreground`}
+            className={`${CHIP_CLASS} text-muted-foreground outline-dashed outline-1 -outline-offset-1 outline-border transition-colors hover:text-foreground hover:outline-muted-foreground`}
           >
             + {t("genres.genre")}
           </button>

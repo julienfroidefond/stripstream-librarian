@@ -8,7 +8,13 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const api = vi.hoisted(() => ({
   series: { genres: vi.fn(), metadata: vi.fn(), update: vi.fn() },
   books: { detail: vi.fn(), update: vi.fn() },
-  metadata: { refreshLink: vi.fn(), providers: vi.fn(), search: vi.fn() },
+  metadata: {
+    refreshLink: vi.fn(),
+    providers: vi.fn(),
+    search: vi.fn(),
+    aiSuggestSeries: vi.fn(),
+    aiSuggestBooks: vi.fn(),
+  },
 }));
 // The real translations: these tests read what the user reads.
 vi.unmock("@/lib/i18n/context");
@@ -32,6 +38,20 @@ const akira = {
   metadata_provider: null,
   genres: [],
 } as unknown as SeriesDto;
+
+/** What `GET /series/{id}/metadata` holds right before a write. */
+const stored = {
+  series_name: "Akira",
+  authors: ["Otomo"],
+  genres: ["SF"],
+  description: "Néo-Tokyo",
+  publishers: ["Glénat"],
+  start_year: null,
+  min_age: null,
+  total_volumes: 6,
+  status: "ended",
+  locked_fields: {},
+};
 
 function gaps(values: string[], link: Partial<SeriesGapsDto> = {}): SeriesGapsDto[] {
   return [{ series_id: "s1", gaps: values, link_id: null, link_provider: null, ...link }];
@@ -136,6 +156,82 @@ describe("SeriesWorklist", () => {
     expect(screen.queryByText("Public rating")).not.toBeInTheDocument();
   });
 
+  it("fills in the status and the number of volumes", async () => {
+    api.series.metadata.mockResolvedValue({ ...stored, status: null, total_volumes: null });
+    showSeries(gaps(["no_status", "no_total_volumes"]));
+    expand(/Akira/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "ended" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Number of volumes" }), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.series.update).toHaveBeenCalledWith("s1", expect.objectContaining({ status: "ended", total_volumes: 6 })),
+    );
+  });
+
+  describe("AI suggestions", () => {
+    const suggestion = { id: "s1", start_year: 1982, min_age: 16, authors: ["Someone else"] };
+    const ask = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Suggest with AI" }));
+      return screen.findByRole("group", { name: "AI suggestions for Akira" });
+    };
+    beforeEach(() => {
+      api.metadata.aiSuggestSeries.mockResolvedValue({ suggestions: [suggestion] });
+      api.series.metadata.mockResolvedValue(stored);
+    });
+
+    it("writes nothing before a value is accepted, then only that value", async () => {
+      showSeries(gaps(["no_year", "no_min_age"]));
+      const strip = await ask();
+      expect(api.metadata.aiSuggestSeries).toHaveBeenCalledWith(["s1"], "en");
+      expect(api.series.update).not.toHaveBeenCalled();
+
+      fireEvent.click(within(strip).getByRole("button", { name: "Accept Year: 1982" }));
+      await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+      expect(api.series.update).toHaveBeenCalledWith("s1", expect.objectContaining({ start_year: 1982, min_age: null }));
+      expect(within(strip).queryByRole("button", { name: /Year/ })).not.toBeInTheDocument();
+      expect(within(strip).getByRole("button", { name: "Accept Minimum age: Ages 16+" })).toBeInTheDocument();
+    });
+
+    it("never replaces a field completed in the meantime", async () => {
+      showSeries(gaps(["no_year", "no_min_age", "no_authors"]));
+      const strip = await ask();
+      fireEvent.click(within(strip).getByRole("button", { name: "Accept all" }));
+      await waitFor(() => expect(api.series.update).toHaveBeenCalled());
+      expect(api.series.update).toHaveBeenCalledWith(
+        "s1",
+        expect.objectContaining({ authors: ["Otomo"], start_year: 1982, min_age: 16 }),
+      );
+      await waitFor(() => expect(strip).not.toBeInTheDocument());
+    });
+
+    it("keeps the suggestion when saving fails", async () => {
+      api.series.metadata.mockRejectedValue(new Error("down"));
+      showSeries(gaps(["no_year"]));
+      const strip = await ask();
+      fireEvent.click(within(strip).getByRole("button", { name: "Accept all" }));
+      await waitFor(() => expect(within(strip).getByRole("button", { name: "Accept all" })).toBeEnabled());
+      expect(within(strip).getByRole("button", { name: "Accept Year: 1982" })).toBeInTheDocument();
+      expect(router.refresh).not.toHaveBeenCalled();
+    });
+
+    it("completes the open editor without replacing what was typed", async () => {
+      showSeries(gaps(["no_year", "no_min_age"]));
+      expand(/Akira/);
+      const year = screen.getByRole("textbox", { name: "Year" });
+      fireEvent.change(year, { target: { value: "1990" } });
+      fireEvent.click(screen.getAllByRole("button", { name: "Suggest with AI" })[1]);
+      await waitFor(() => expect(screen.getByRole("radio", { name: "16" })).toBeChecked());
+      expect(year).toHaveValue("1990");
+      expect(screen.getByText(/check them before saving/)).toBeInTheDocument();
+      expect(api.series.update).not.toHaveBeenCalled();
+    });
+
+    it("is not offered for what only a provider can give", () => {
+      showSeries(gaps(["no_cover", "no_community_score"]));
+      expect(screen.queryByRole("button", { name: "Suggest with AI" })).not.toBeInTheDocument();
+    });
+  });
+
   it("asks nothing of a complete series", () => {
     showSeries(gaps([]));
     expect(screen.getByText("Complete")).toBeInTheDocument();
@@ -171,6 +267,22 @@ describe("BookWorklist", () => {
       "b1",
       expect.objectContaining({ title: "Akira 1", series: "Akira", isbn: "978-2", locked_fields: { summary: true } }),
     );
+  });
+
+  it("proposes values for a book, but never its ISBN", async () => {
+    api.books.detail.mockResolvedValue({ ...book, locked_fields: {} });
+    api.metadata.aiSuggestBooks.mockResolvedValue({ suggestions: [{ id: "b1", summary: "Tetsuo wakes up." }] });
+    show(<BookWorklist books={[book]} view="incomplete" libraryNames={{}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Suggest with AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept Summary: Tetsuo wakes up." }));
+    await waitFor(() =>
+      expect(api.books.update).toHaveBeenCalledWith("b1", expect.objectContaining({ summary: "Tetsuo wakes up.", isbn: null })),
+    );
+  });
+
+  it("does not ask the AI about a book that only lacks its ISBN", () => {
+    show(<BookWorklist books={[{ ...book, summary: "S" }]} view="incomplete" libraryNames={{}} />);
+    expect(screen.queryByRole("button", { name: "Suggest with AI" })).not.toBeInTheDocument();
   });
 
   it("explains a pending cover in the view that lists them", () => {

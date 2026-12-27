@@ -4,6 +4,7 @@ import { useId, type KeyboardEvent, type ReactNode } from "react";
 
 import { GenreInput } from "@/app/components/GenreInput";
 import { TagInput } from "@/app/components/ui";
+import { AGE_SCALE } from "@/lib/ages/browse";
 import { useTranslation } from "@/lib/i18n/context";
 import { EMPTY_TAGS, draftTags, type TagDraft } from "@/lib/metadata/fill";
 
@@ -142,9 +143,40 @@ export function GenresField({
   );
 }
 
-/** The scale the AI suggestions and the providers use; another value is set from the series page. */
-const AGES = [0, 6, 12, 16, 18];
+export function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Field label={label}>
+      <select
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className={TEXT_FIELD_CLASS}
+      >
+        <option value="">—</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
 
+/** Another value than the scale is set from the series page. */
 export function AgeField({
   label,
   value,
@@ -162,7 +194,7 @@ export function AgeField({
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="mb-1.5 text-sm text-muted-foreground">{label}</legend>
       <div className="flex divide-x divide-border overflow-hidden rounded-md border border-input">
-        {AGES.map((age) => (
+        {AGE_SCALE.map((age) => (
           <label
             key={age}
             className="flex-1 cursor-pointer py-2 text-center text-sm text-foreground transition-colors hover:bg-accent/60 has-[:checked]:bg-primary has-[:checked]:font-semibold has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring"

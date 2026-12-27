@@ -1,3 +1,4 @@
+mod ages;
 mod ai;
 mod ai_tagging;
 mod api_middleware;
@@ -605,6 +606,20 @@ async fn main() -> anyhow::Result<()> {
             get(integrations::discovery::list_hidden),
         )
         .route("/metadata/gaps/series", get(metadata::get_series_gaps))
+        .route(
+            "/metadata/ai-suggest/series",
+            axum::routing::post(metadata::ai::suggest_series_metadata),
+        )
+        .route(
+            "/metadata/ai-suggest/books",
+            axum::routing::post(metadata::ai::suggest_book_metadata),
+        )
+        .route("/ages/browse", get(ages::browse_ages))
+        .route("/ages/assign", axum::routing::post(ages::assign_age))
+        .route(
+            "/ages/ai-suggest",
+            axum::routing::post(ages::ai::suggest_ages),
+        )
         .route("/genres", get(genres::list_genres))
         .route("/genres/assign", axum::routing::post(genres::assign_genre))
         .route(

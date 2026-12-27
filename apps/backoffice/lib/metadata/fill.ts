@@ -31,6 +31,8 @@ export interface SeriesDraft {
   publishers: TagDraft;
   year: string;
   minAge: number | null;
+  status: string;
+  totalVolumes: string;
 }
 
 export const EMPTY_SERIES_DRAFT: SeriesDraft = {
@@ -40,6 +42,8 @@ export const EMPTY_SERIES_DRAFT: SeriesDraft = {
   publishers: EMPTY_TAGS,
   year: "",
   minAge: null,
+  status: "",
+  totalVolumes: "",
 };
 
 export interface BookDraft {
@@ -65,26 +69,50 @@ function parseInteger(value: string): number | null {
   return /^\d+$/.test(typed) ? Number.parseInt(typed, 10) : null;
 }
 
-export function isSeriesDraftEmpty(draft: SeriesDraft): boolean {
-  return (
-    !draft.description.trim() &&
-    draftTags(draft.genres).length === 0 &&
-    draftTags(draft.authors).length === 0 &&
-    draftTags(draft.publishers).length === 0 &&
-    parseInteger(draft.year) === null &&
-    draft.minAge === null
+const isTags = (value: unknown): value is TagDraft => typeof value === "object" && value !== null;
+
+/** Nothing to save in this field. */
+function isBlank(value: unknown): boolean {
+  if (isTags(value)) return draftTags(value).length === 0;
+  return value === null || (typeof value === "string" && !value.trim());
+}
+
+/** Fields kept as typed digits: a value that is not a number saves nothing. */
+const NUMERIC_FIELDS: readonly string[] = ["year", "volume", "totalVolumes"];
+
+/** Fields of the draft holding a value to save. */
+export function filledFields<D extends SeriesDraft | BookDraft>(draft: D): (keyof D & string)[] {
+  return (Object.keys(draft) as (keyof D & string)[]).filter(
+    (field) =>
+      !isBlank(draft[field]) &&
+      (!NUMERIC_FIELDS.includes(field) || parseInteger(draft[field] as string) !== null),
   );
 }
 
-export function isBookDraftEmpty(draft: BookDraft): boolean {
-  return (
-    !draft.summary.trim() &&
-    draftTags(draft.authors).length === 0 &&
-    !draft.isbn.trim() &&
-    !draft.publishDate.trim() &&
-    !draft.language.trim() &&
-    parseInteger(draft.volume) === null
-  );
+export function isDraftEmpty(draft: SeriesDraft | BookDraft): boolean {
+  return filledFields(draft).length === 0;
+}
+
+/** `draft` completed by `proposed`: what was already typed wins. */
+export function completeDraft<D extends SeriesDraft | BookDraft>(draft: D, proposed: D): D {
+  const next = { ...draft };
+  for (const field of filledFields(proposed)) {
+    if (isBlank(draft[field])) next[field] = proposed[field];
+  }
+  return next;
+}
+
+/** `draft` with only the fields `keep` accepts; the others go back to `empty`. */
+export function pickFields<D extends SeriesDraft | BookDraft>(
+  draft: D,
+  empty: D,
+  keep: (field: keyof D & string) => boolean,
+): D {
+  const next = { ...empty };
+  for (const field of filledFields(draft)) {
+    if (keep(field)) next[field] = draft[field];
+  }
+  return next;
 }
 
 function filled(draft: TagDraft, current: string[]): string[] {
@@ -101,8 +129,8 @@ export function seriesFillBody(current: SeriesMetadataDto, draft: SeriesDraft): 
     description: draft.description.trim() || current.description,
     start_year: parseInteger(draft.year) ?? current.start_year,
     min_age: draft.minAge ?? current.min_age,
-    total_volumes: current.total_volumes,
-    status: current.status,
+    total_volumes: parseInteger(draft.totalVolumes) ?? current.total_volumes,
+    status: draft.status || current.status,
     locked_fields: pickLockableFields(current.locked_fields, null),
   };
 }

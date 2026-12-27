@@ -217,6 +217,8 @@ pub struct ClientApiDoc;
         crate::metadata::handlers::patch_metadata_link,
         crate::metadata::gaps::get_gap_summary,
         crate::metadata::gaps::get_series_gaps,
+        crate::metadata::ai::suggest_series_metadata,
+        crate::metadata::ai::suggest_book_metadata,
         crate::metadata::batch::start_batch,
         crate::metadata::batch::get_batch_report,
         crate::metadata::batch::get_batch_results,
@@ -301,6 +303,10 @@ pub struct ClientApiDoc;
         crate::genres::unassign_genre,
         crate::genres::untagged_series,
         crate::genres::browse::browse_genres,
+        // Ages
+        crate::ages::browse_ages,
+        crate::ages::assign_age,
+        crate::ages::ai::suggest_ages,
         // Reading lists
         crate::reading_lists::list_reading_lists,
         crate::reading_lists::get_reading_list,
@@ -559,6 +565,7 @@ pub struct ClientApiDoc;
         (name = "anilist", description = "AniList integration for reading status sync"),
         (name = "komga", description = "Komga read-status sync"),
         (name = "genres", description = "Genre management"),
+        (name = "ages", description = "Recommended minimum age of series"),
         (name = "reading-lists", description = "Reading lists: curated ordered collections of series"),
         (name = "series (deprecated)", description = "Deprecated series endpoints (use direct /series/{id} variants)"),
     ),

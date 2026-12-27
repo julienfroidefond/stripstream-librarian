@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod batch;
 mod batch_sync;
 pub mod config;

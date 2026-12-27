@@ -43,6 +43,8 @@ struct SeriesSeed<'a> {
     start_year: Option<i32>,
     cover_url: Option<&'a str>,
     min_age: Option<i32>,
+    status: Option<&'a str>,
+    total_volumes: Option<i32>,
 }
 
 impl Default for SeriesSeed<'_> {
@@ -56,6 +58,8 @@ impl Default for SeriesSeed<'_> {
             start_year: Some(2000),
             cover_url: Some("/cover.webp"),
             min_age: Some(12),
+            status: Some("ended"),
+            total_volumes: Some(6),
         }
     }
 }
@@ -66,8 +70,9 @@ async fn insert_series(pool: &PgPool, library_id: Uuid, seed: SeriesSeed<'_>) ->
     let publishers: Vec<String> = seed.publishers.iter().map(|p| p.to_string()).collect();
     sqlx::query_scalar(
         "INSERT INTO series \
-             (id, library_id, name, genres, authors, publishers, description, start_year, cover_url, min_age) \
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+             (id, library_id, name, genres, authors, publishers, description, start_year, cover_url, min_age, \
+              status, total_volumes) \
+         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(library_id)
     .bind(seed.name)
@@ -78,6 +83,8 @@ async fn insert_series(pool: &PgPool, library_id: Uuid, seed: SeriesSeed<'_>) ->
     .bind(seed.start_year)
     .bind(seed.cover_url)
     .bind(seed.min_age)
+    .bind(seed.status)
+    .bind(seed.total_volumes)
     .fetch_one(pool)
     .await
     .unwrap()
@@ -276,6 +283,8 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
             start_year: None,
             cover_url: None,
             min_age: None,
+            status: None,
+            total_volumes: None,
         },
     )
     .await;
@@ -332,6 +341,8 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
     assert_eq!(summary.series_no_year, 1);
     assert_eq!(summary.series_no_cover, 1);
     assert_eq!(summary.series_no_min_age, 1);
+    assert_eq!(summary.series_no_status, 1);
+    assert_eq!(summary.series_no_total_volumes, 1);
     assert_eq!(summary.series_no_community_score, 2);
     assert_eq!(summary.books_total, 3);
     assert_eq!(summary.books_incomplete, 2);
@@ -463,6 +474,26 @@ async fn series_gap_filters_isolate_each_dimension(pool: PgPool) {
         },
     )
     .await;
+    let no_status = insert_series(
+        &pool,
+        library,
+        SeriesSeed {
+            name: "NoStatus",
+            status: Some(""),
+            ..Default::default()
+        },
+    )
+    .await;
+    let no_total_volumes = insert_series(
+        &pool,
+        library,
+        SeriesSeed {
+            name: "NoTotalVolumes",
+            total_volumes: None,
+            ..Default::default()
+        },
+    )
+    .await;
 
     assert_eq!(
         series_ids(&state, library, "no_description").await,
@@ -488,6 +519,14 @@ async fn series_gap_filters_isolate_each_dimension(pool: PgPool) {
     assert_eq!(
         series_ids(&state, library, "no_min_age").await,
         vec![no_min_age]
+    );
+    assert_eq!(
+        series_ids(&state, library, "no_status").await,
+        vec![no_status]
+    );
+    assert_eq!(
+        series_ids(&state, library, "no_total_volumes").await,
+        vec![no_total_volumes]
     );
     for unknown in ["not-a-gap", "unlinked"] {
         let error = list_all_series(
@@ -850,6 +889,16 @@ async fn incomplete_series_ignores_the_cover_and_the_community_score(pool: PgPoo
             min_age: None,
             ..Default::default()
         },
+        SeriesSeed {
+            name: "NoStatus",
+            status: None,
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoTotalVolumes",
+            total_volumes: None,
+            ..Default::default()
+        },
     ];
     let mut expected = Vec::new();
     for seed in seeds {
@@ -860,7 +909,7 @@ async fn incomplete_series_ignores_the_cover_and_the_community_score(pool: PgPoo
         sorted(series_ids(&state, library, "incomplete").await),
         sorted(expected)
     );
-    assert_eq!(summary(&state, Some(library)).await.series_incomplete, 6);
+    assert_eq!(summary(&state, Some(library)).await.series_incomplete, 8);
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
@@ -953,6 +1002,8 @@ async fn series_gaps_agree_with_the_list_filters(pool: PgPool) {
             start_year: None,
             cover_url: None,
             min_age: None,
+            status: None,
+            total_volumes: None,
         },
     )
     .await;
@@ -969,7 +1020,7 @@ async fn series_gaps_agree_with_the_list_filters(pool: PgPool) {
     assert_eq!(of(complete).link_id, Some(link));
     assert_eq!(of(complete).link_provider.as_deref(), Some("test"));
     assert_eq!(of(empty).link_id, None);
-    assert_eq!(of(empty).gaps.len(), 8);
+    assert_eq!(of(empty).gaps.len(), 10);
     for gap in &of(empty).gaps {
         assert_eq!(series_ids(&state, library, gap).await, vec![empty], "{gap}");
     }

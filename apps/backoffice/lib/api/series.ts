@@ -149,6 +149,9 @@ export type GapSummaryDto = {
   series_no_year: number;
   series_no_cover: number;
   series_no_min_age: number;
+  /** Absent from an API older than these two fields. */
+  series_no_status?: number;
+  series_no_total_volumes?: number;
   series_no_community_score: number;
   books_total: number;
   books_incomplete?: number;

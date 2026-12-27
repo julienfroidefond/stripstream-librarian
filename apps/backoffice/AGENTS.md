@@ -268,7 +268,9 @@ le retirer d'une série et appliquer un tag suggéré par l'IA. Le module est pu
 `app/(app)/genres/useGenreActions.ts` expose `busy` / `run` / `runAll` à `GenresClient` via
 `useSyncExternalStore`. L'après-écriture est `reconcile` de `useGenreBrowse.ts` : changement de vue
 (`lib/genres/browse.ts`) et relecture `/genres/browse` (ADR 0028) en gardant les lignes visibles en
-place. Aucun appel `browserApi.genres.rename/remove/assign/unassign` direct, aucun booléen `busy` global.
+place. La lecture (vue, recherche, bibliothèque, « Charger plus ») vient de
+`app/components/useBrowseList.ts`, partagé avec la page Âges, comme `SeriesBrowse.tsx` (titre de vue,
+filtres, sélection). Aucun appel `browserApi.genres.rename/remove/assign/unassign` direct, aucun booléen `busy` global.
 
 ## Compléter les métadonnées
 
@@ -276,6 +278,18 @@ place. Aucun appel `browserApi.genres.rename/remove/assign/unassign` direct, auc
 `lib/metadata/gaps.ts`). Les PATCH série et livre remplacent **tous** les champs, verrous compris : une
 édition partielle relit la fiche juste avant d'écrire et passe par `seriesFillBody` / `bookFillBody`
 (`lib/metadata/fill.ts`), jamais par un corps construit depuis le DTO de liste.
+
+Les suggestions IA (`lib/metadata/suggestions.ts`, `components/metadata/useSuggestions.ts`) sont des
+brouillons du même formulaire : rien n'est écrit avant acceptation, et `seriesSuggestionFor` /
+`bookSuggestionFor` écartent juste avant l'écriture les champs remplis entre-temps. Un champ absent de
+`SERIES_FIELDS` / `BOOK_FIELDS` (ISBN, couverture, note du public) n'est jamais demandé à l'IA.
+
+## Âges
+
+`/ages` (`lib/ages/browse.ts`) écrit uniquement par `browserApi.ages.assign` : une requête par âge,
+qui renvoie l'âge **réellement stocké** (plancher `🔞 Mature`), à afficher tel quel.
+`DEFAULT_AI_AGE_PROMPT` (`lib/settings/sections.ts`) est la copie de `DEFAULT_AGE_PROMPT`
+(`apps/api/src/ages/ai.rs`) : les modifier ensemble.
 
 ## Passer le DTO, pas ses champs
 

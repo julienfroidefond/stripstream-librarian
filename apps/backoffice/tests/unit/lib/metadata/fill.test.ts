@@ -5,10 +5,12 @@ import {
   EMPTY_BOOK_DRAFT,
   EMPTY_SERIES_DRAFT,
   bookFillBody,
+  completeDraft,
   draftTags,
-  isBookDraftEmpty,
-  isSeriesDraftEmpty,
+  isDraftEmpty,
+  pickFields,
   seriesFillBody,
+  type SeriesDraft,
 } from "@/lib/metadata/fill";
 
 const series: SeriesMetadataDto = {
@@ -35,15 +37,47 @@ describe("draftTags", () => {
 
 describe("empty drafts", () => {
   it("has nothing to save until a field holds a usable value", () => {
-    expect(isSeriesDraftEmpty(EMPTY_SERIES_DRAFT)).toBe(true);
-    expect(isSeriesDraftEmpty({ ...EMPTY_SERIES_DRAFT, description: "  ", year: "abc" })).toBe(true);
-    expect(isSeriesDraftEmpty({ ...EMPTY_SERIES_DRAFT, minAge: 0 })).toBe(false);
-    expect(isBookDraftEmpty(EMPTY_BOOK_DRAFT)).toBe(true);
-    expect(isBookDraftEmpty({ ...EMPTY_BOOK_DRAFT, volume: "0" })).toBe(false);
+    expect(isDraftEmpty(EMPTY_SERIES_DRAFT)).toBe(true);
+    expect(isDraftEmpty({ ...EMPTY_SERIES_DRAFT, description: "  ", year: "abc" })).toBe(true);
+    expect(isDraftEmpty({ ...EMPTY_SERIES_DRAFT, minAge: 0 })).toBe(false);
+    expect(isDraftEmpty(EMPTY_BOOK_DRAFT)).toBe(true);
+    expect(isDraftEmpty({ ...EMPTY_BOOK_DRAFT, volume: "0" })).toBe(false);
+  });
+});
+
+describe("completeDraft", () => {
+  it("adds the proposed values without replacing what was typed", () => {
+    const typed: SeriesDraft = { ...EMPTY_SERIES_DRAFT, year: "1982", genres: { values: [], input: "SF" } };
+    const proposed: SeriesDraft = {
+      ...EMPTY_SERIES_DRAFT,
+      year: "1990",
+      genres: { values: ["Drame"], input: "" },
+      minAge: 0,
+      status: "ended",
+    };
+    expect(completeDraft(typed, proposed)).toEqual({ ...typed, minAge: 0, status: "ended" });
+  });
+});
+
+describe("pickFields", () => {
+  it("keeps the accepted fields only", () => {
+    const draft = { ...EMPTY_BOOK_DRAFT, summary: "Résumé", language: "fr" };
+    expect(pickFields(draft, EMPTY_BOOK_DRAFT, (field) => field === "language")).toEqual({
+      ...EMPTY_BOOK_DRAFT,
+      language: "fr",
+    });
   });
 });
 
 describe("seriesFillBody", () => {
+  it("fills in the status and the number of volumes", () => {
+    const body = seriesFillBody(
+      { ...series, status: null, total_volumes: null },
+      { ...EMPTY_SERIES_DRAFT, status: "ongoing", totalVolumes: "12" },
+    );
+    expect(body).toMatchObject({ status: "ongoing", total_volumes: 12 });
+  });
+
   it("changes only the filled fields and sends every other one, locks included", () => {
     expect(
       seriesFillBody(series, {

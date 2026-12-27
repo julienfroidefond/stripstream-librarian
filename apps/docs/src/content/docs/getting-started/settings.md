@@ -19,7 +19,7 @@ sont aussi lisibles et modifiables via l'API (`GET` / `POST /settings/{clé}`, r
 | **Images & cache** | Rendu des pages, cache disque/mémoire, réglages des miniatures |
 | **Outils de téléchargement** | Prowlarr, qBittorrent, AllDebrid, moteur DDL, fournisseurs directs, Telegram Monitor |
 | **Métadonnées** | Fournisseurs de métadonnées (clés API) et correspondance de statuts |
-| **IAG** | Endpoint, modèle et prompts de l'IA (genres et listes de lecture) |
+| **IAG** | Endpoint, modèle et prompts de l'IA (genres, âges et listes de lecture) |
 | **Statut de lecture** | Synchronisation AniList et import Komga |
 | **Notifications** | Bot Telegram et événements notifiés |
 | **Jetons** | Utilisateurs lecteurs et tokens d'API |
@@ -98,11 +98,16 @@ Voir aussi la [vue d'ensemble des téléchargements](/downloads/overview/).
 
 ## IAG
 
-Configuration de l'IA de suggestion de genres, d'âge minimum et de listes de lecture : endpoint
-OpenAI-compatible, clé API, modèle, nombre maximum de tags et prompts. Deux interrupteurs
-indépendants activent la proposition de genres (avec l'âge minimum conseillé) et la proposition de
-listes de lecture ; les deux fonctionnalités partagent l'endpoint, la clé et le modèle. Voir
-[Genres](/series/genres/) et [Listes de lecture](/series/reading-lists/).
+Configuration de l'IA de suggestion de genres, d'âges, de métadonnées et de listes de lecture :
+endpoint OpenAI-compatible, clé API, modèle, nombre maximum de tags et prompts. Deux interrupteurs
+indépendants activent les suggestions de genres, d'âges et de métadonnées d'une part, de listes de
+lecture d'autre part ; toutes partagent l'endpoint, la clé et le modèle. Voir
+[Genres](/series/genres/), [Âges](/series/ages/), [Lacunes de métadonnées](/metadata/gaps/) et
+[Listes de lecture](/series/reading-lists/).
+
+Trois prompts sont modifiables : genres, âges (`age_prompt`, variables `{{language}}` et
+`{{series}}`) et listes de lecture. Un prompt vide revient au prompt par défaut. Celui des
+métadonnées est fixe, car il dépend des champs vides de chaque fiche.
 
 Le bouton **Charger les modèles** interroge `GET {URL de l'API}/models` avec la clé saisie et
 propose les modèles dans une liste, tout en laissant le champ **Modèle** libre pour une saisie

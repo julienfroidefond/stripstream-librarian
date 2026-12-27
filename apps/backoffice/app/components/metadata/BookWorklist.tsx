@@ -5,15 +5,40 @@ import { useState } from "react";
 import { getBookCoverUrl, type BookDto } from "@/lib/api";
 import { browserApi } from "@/lib/api/browser";
 import { useTranslation } from "@/lib/i18n/context";
-import { EMPTY_BOOK_DRAFT, bookFillBody, isBookDraftEmpty, type BookDraft } from "@/lib/metadata/fill";
+import { EMPTY_BOOK_DRAFT, bookFillBody, isDraftEmpty, type BookDraft } from "@/lib/metadata/fill";
 import { bookGaps, gapDefs, type GapDef } from "@/lib/metadata/gaps";
+import { bookSuggestionDraft, bookSuggestionFor, canSuggest } from "@/lib/metadata/suggestions";
+import { SuggestionActions, SuggestionStrip } from "./AiSuggestions";
 import { TagsField, TextField } from "./fields";
 import { GapEditor } from "./GapEditor";
+import { useSuggestedDraft, useSuggestions, type SuggestionActionsApi, type Suggestions } from "./useSuggestions";
 import { WorklistRow } from "./WorklistRow";
 
-function BookGapEditor({ book, missing }: { book: BookDto; missing: readonly GapDef[] }) {
+const suggestionsApi: SuggestionActionsApi<BookDraft> = {
+  empty: EMPTY_BOOK_DRAFT,
+  async ask(ids, locale) {
+    const { suggestions } = await browserApi.metadata.aiSuggestBooks(ids, locale);
+    return suggestions.map((suggestion) => [suggestion.id, bookSuggestionDraft(suggestion)]);
+  },
+  async save(id, draft) {
+    const current = await browserApi.books.detail(id);
+    const wanted = bookSuggestionFor(current, draft);
+    if (!isDraftEmpty(wanted)) await browserApi.books.update(id, bookFillBody(current, wanted));
+  },
+};
+
+function BookGapEditor({
+  book,
+  missing,
+  ai,
+}: {
+  book: BookDto;
+  missing: readonly GapDef[];
+  ai: Suggestions<BookDraft>;
+}) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<BookDraft>(EMPTY_BOOK_DRAFT);
+  const suggestion = ai.drafts.get(book.id);
+  const [draft, setDraft] = useSuggestedDraft(EMPTY_BOOK_DRAFT, suggestion);
   const lacks = (value: string) => missing.some((gap) => gap.value === value);
   const set = (patch: Partial<BookDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
@@ -21,15 +46,19 @@ function BookGapEditor({ book, missing }: { book: BookDto; missing: readonly Gap
     // The PATCH replaces every field: start from what is stored right now.
     const current = await browserApi.books.detail(book.id);
     await browserApi.books.update(book.id, bookFillBody(current, draft));
+    ai.dismiss(book.id);
   };
 
   return (
     <GapEditor
       missing={missing}
-      empty={isBookDraftEmpty(draft)}
+      empty={isDraftEmpty(draft)}
       onSave={save}
       sheetHref={`/books/${book.id}`}
       providerOnlyNote={() => t("metadata.coverPending")}
+      onSuggest={canSuggest("books", missing) ? () => ai.suggest([book.id]) : undefined}
+      suggesting={ai.loading}
+      suggested={suggestion !== undefined}
     >
       {(pending) => (
         <>
@@ -103,13 +132,18 @@ interface BookWorklistProps {
 export function BookWorklist({ books, view, libraryNames }: BookWorklistProps) {
   const { t } = useTranslation();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const ai = useSuggestions(suggestionsApi);
+  const rows = books.map((book) => {
+    const values = view === "no_cover" ? [...bookGaps(book), "no_cover"] : bookGaps(book);
+    return { book, values, missing: gapDefs("books", values) };
+  });
+  const askable = rows.filter(({ missing }) => canSuggest("books", missing)).map(({ book }) => book.id);
 
   return (
-    <ul>
-      {books.map((book) => {
-        const values = view === "no_cover" ? [...bookGaps(book), "no_cover"] : bookGaps(book);
-        const missing = gapDefs("books", values);
-        return (
+    <>
+      <SuggestionActions ai={ai} ids={askable} />
+      <ul className="border-t border-border">
+        {rows.map(({ book, values, missing }) => (
           <WorklistRow
             key={book.id}
             coverUrl={book.thumbnail_url ? getBookCoverUrl(book.id, book.updated_at) : null}
@@ -118,11 +152,12 @@ export function BookWorklist({ books, view, libraryNames }: BookWorklistProps) {
             missing={missing}
             expanded={expandedId === book.id}
             onToggle={() => setExpandedId(expandedId === book.id ? null : book.id)}
+            suggestion={<SuggestionStrip tab="books" id={book.id} name={book.title} ai={ai} />}
           >
-            <BookGapEditor key={values.join()} book={book} missing={missing} />
+            <BookGapEditor key={values.join()} book={book} missing={missing} ai={ai} />
           </WorklistRow>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </>
   );
 }

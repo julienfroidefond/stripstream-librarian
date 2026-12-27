@@ -20,6 +20,8 @@ export const SERIES_GAPS: readonly GapDef[] = [
   { value: "no_year", fieldKey: "metadata.missing.year", fillable: true, countKey: "series_no_year" },
   { value: "no_cover", fieldKey: "metadata.missing.cover", fillable: false, countKey: "series_no_cover" },
   { value: "no_min_age", fieldKey: "metadata.missing.minAge", fillable: true, countKey: "series_no_min_age" },
+  { value: "no_status", fieldKey: "metadata.missing.status", fillable: true, countKey: "series_no_status" },
+  { value: "no_total_volumes", fieldKey: "metadata.missing.totalVolumes", fillable: true, countKey: "series_no_total_volumes" },
   { value: "no_community_score", fieldKey: "metadata.missing.communityScore", fillable: false, countKey: "series_no_community_score" },
 ];
 
@@ -77,9 +79,14 @@ export function resolveView(tab: GapTab, raw: string | undefined, summary: GapSu
   return toCompleteCount(tab, summary) === null ? ALL_VIEW : INCOMPLETE_VIEW;
 }
 
-/** Fields of the tab: those a person can fill in first, then by how often they are missing. */
+/**
+ * Fields of the tab: those a person can fill in first, then by how often they
+ * are missing. A field the API does not count yet is left out: it would also
+ * refuse to filter on it.
+ */
 export function gapsByCount(tab: GapTab, summary: GapSummaryDto | null): { gap: GapDef; count: number }[] {
   return gapsForTab(tab)
+    .filter((gap) => summary === null || summary[gap.countKey] !== undefined)
     .map((gap) => ({ gap, count: summary?.[gap.countKey] ?? 0 }))
     .sort((a, b) => Number(b.gap.fillable) - Number(a.gap.fillable) || b.count - a.count);
 }
@@ -100,6 +107,7 @@ export function seriesGapsFromDto(series: SeriesDto): string[] {
     ["no_genre", series.genres.length === 0],
     ["no_year", series.start_year == null],
     ["no_min_age", series.min_age == null],
+    ["no_status", !series.series_status],
     ["no_cover", !series.cover_url],
     ["no_community_score", series.community_score == null],
   ];

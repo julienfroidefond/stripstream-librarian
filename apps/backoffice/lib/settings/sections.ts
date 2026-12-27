@@ -128,6 +128,8 @@ export interface AiTaggingSettings {
   model: string;
   max_tags: number;
   prompt: string;
+  /** Minimum ages have their own prompt, next to the genres' one. */
+  age_prompt: string;
   reading_lists_enabled: boolean;
   reading_list_prompt: string;
 }
@@ -174,6 +176,9 @@ export const DEFAULT_TELEGRAM_EVENTS: TelegramEvents = {
   download_detection_failed: true,
 };
 
+/** Mirrors `DEFAULT_AGE_PROMPT` in `apps/api/src/ages/ai.rs`. */
+export const DEFAULT_AI_AGE_PROMPT = "Recommend the minimum reading age of each comic or manga series.\n\nJudge the content itself: violence and gore, sexual content and nudity, language, drugs, psychological darkness. Do not judge the difficulty of the text or the format. Rely on the metadata, and on reliable general knowledge for a recognizable title. A publisher or demographic label (shonen, seinen, young adult) is a hint, not an answer.\n\nmin_age must be one of:\n- 0: all ages, nothing that could upset a young child\n- 6: mild peril or cartoon fights\n- 12: repeated fights, some blood, romance, mild innuendo\n- 16: graphic violence, nudity, or heavy themes\n- 18: explicit sex or extreme violence\n\nWhen you hesitate between two values, choose the higher one. Use null when you cannot identify the series with confidence.\n\nreason: at most 12 words, in {{language}}, naming what sets the age.\n\nReturn only JSON in the form {\"suggestions\":[{\"series_id\":\"uuid\",\"min_age\":12,\"reason\":\"...\"}]}.\n\nSeries: {{series}}";
+
 export const DEFAULT_AI_PROMPT = "Suggest up to {{max_tags}} relevant genres and a recommended minimum age for each comic or manga series. Usually return only 1 to 3 genres; do not fill the limit when fewer genres fit.\n\nYou MUST choose tags only from this existing genre list, preserving the exact spelling and casing: {{genres}}. Never create or paraphrase a genre.\n\nUse the supplied metadata to disambiguate the series. For a recognizable, well-known title, you may use reliable general knowledge even when its metadata is sparse. Do not make uncertain associations: omit a series if you cannot identify it with confidence. Do not select a format, medium, age category, or generic label merely because the series is a comic (for example 'BD' or 'Books/Comics'). Select those labels only if they are genuinely relevant genres for the series.\n\nAlso propose min_age, the recommended minimum age in years from the intended audience and the explicitness of the work (violence, sex, mature themes). Use one of 0 (all ages), 6, 12, 16 or 18; a series you tag with the mature genre (🔞 Mature) must propose at least 16. Use null when you cannot determine it with confidence.\n\nReturn only JSON in the form {\"suggestions\":[{\"series_id\":\"uuid\",\"tags\":[\"existing genre\"],\"min_age\":12}]}.\n\nSeries: {{series}}";
 
 export const DEFAULT_AI_LISTS_PROMPT = "You are a librarian organizing a comics and manga collection. Suggest reading lists that group series sharing a strong, meaningful association (same universe, same author, same genre and audience, complementary themes, or a coherent reading order).\n\nAnalyse the existing lists: {{lists}}\n\nAnalyse these series, which are not part of any list yet: {{series}}\n\nReturn at most {{max_lists}} new lists. Only group series when the association is obvious and useful; never group unrelated series just to fill a list. A new list must contain at least 2 series.\n\nAlso propose additions of available series to existing lists when they clearly belong there. Never propose a series that is already in a list.\n\nEvery new list needs a short, specific name and a real description that explains what the series have in common (1 to 2 sentences). Write both in the same language as the existing list names when possible, otherwise in French. Add a short reason for every proposal.\n\nReturn only JSON in the form {\"additions\":[{\"list_id\":\"uuid\",\"reason\":\"...\",\"series_ids\":[\"uuid\"]}],\"new_lists\":[{\"name\":\"...\",\"description\":\"...\",\"reason\":\"...\",\"series_ids\":[\"uuid\",\"uuid\"]}]}. Use only the series ids supplied above.";
@@ -215,6 +220,7 @@ export const SETTINGS_SECTION_DEFAULTS: Record<string, unknown> = {
     model: "openrouter/free",
     max_tags: 5,
     prompt: DEFAULT_AI_PROMPT,
+    age_prompt: DEFAULT_AI_AGE_PROMPT,
     reading_lists_enabled: false,
     reading_list_prompt: DEFAULT_AI_LISTS_PROMPT,
   } satisfies AiTaggingSettings,

@@ -47,6 +47,8 @@ describe("gapsForTab", () => {
       "no_year",
       "no_cover",
       "no_min_age",
+      "no_status",
+      "no_total_volumes",
       "no_community_score",
     ]);
     expect(BOOKS_GAPS.map((g) => g.value)).toEqual([
@@ -73,6 +75,7 @@ const summary = {
   series_incomplete: 3,
   series_no_year: 2,
   series_no_cover: 9,
+  series_no_community_score: 0,
   books_total: 40,
   books_incomplete: 0,
 } as GapSummaryDto;
@@ -108,6 +111,15 @@ describe("counts", () => {
   });
 });
 
+describe("fields an older API does not know", () => {
+  it("leaves them out rather than offering a filter it would refuse", () => {
+    const values = (gaps: GapSummaryDto | null) => gapsByCount("series", gaps).map(({ gap }) => gap.value);
+    expect(values(summary)).not.toContain("no_status");
+    expect(values({ ...summary, series_no_status: 0 })).toContain("no_status");
+    expect(values(null)).toContain("no_status");
+  });
+});
+
 describe("missing fields of one item", () => {
   it("reads a book from its list DTO", () => {
     const book = {
@@ -119,6 +131,7 @@ describe("missing fields of one item", () => {
   it("reads what it can of a series when its detail is unavailable", () => {
     const series = {
       genres: [], start_year: 2001, min_age: 0, cover_url: null, community_score: 7,
+      series_status: "ended",
     } as unknown as SeriesDto;
     expect(seriesGapsFromDto(series)).toEqual(["no_genre", "no_cover"]);
   });

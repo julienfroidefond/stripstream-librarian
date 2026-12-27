@@ -14,6 +14,7 @@ export * from "./users";
 export * from "./books";
 export * from "./series";
 export * from "./genres";
+export * from "./ages";
 export * from "./settings";
 export * from "./stats";
 export * from "./diagnostics";

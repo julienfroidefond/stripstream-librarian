@@ -39,6 +39,8 @@ Accessibles avec un token de scope `admin` :
 
 - CRUD bibliothèques et configuration
 - Édition des métadonnées (livres et séries) et champs manquants par série (`GET /metadata/gaps/series?ids=...`)
+- Suggestions de l'IA pour les champs manquants (`POST /metadata/ai-suggest/series`, `POST /metadata/ai-suggest/books`)
+- Âges minimum : liste par âge, écriture groupée et suggestions de l'IA (`GET /ages/browse`, `POST /ages/assign`, `POST /ages/ai-suggest`)
 - Conversion CBR, renommage
 - Gestion des tâches (déclenchement, annulation, flux SSE)
 - Gestion des tokens API

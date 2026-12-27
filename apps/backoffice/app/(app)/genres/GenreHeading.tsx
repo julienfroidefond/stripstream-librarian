@@ -1,31 +1,10 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 
+import { ViewHeading } from "@/app/components/SeriesBrowse";
 import { Button } from "@/app/components/ui";
 import { useTranslation } from "@/lib/i18n/context";
-
-function Count({ total }: { total: number }) {
-  const { t } = useTranslation();
-  return (
-    <span className="ml-2 text-sm font-normal tabular-nums text-muted-foreground">
-      {t("genres.seriesCount", { count: String(total), plural: total !== 1 ? "s" : "" })}
-    </span>
-  );
-}
-
-/** Title of the current view, with its actions on the right. */
-export function ViewHeading({ title, total, children }: { title: string; total: number; children?: ReactNode }) {
-  return (
-    <div className="mb-4 flex min-h-9 flex-wrap items-center gap-2">
-      <h2 className="mr-auto min-w-0 text-xl font-semibold text-foreground">
-        {title}
-        <Count total={total} />
-      </h2>
-      {children}
-    </div>
-  );
-}
 
 interface GenreHeadingProps {
   genre: string;

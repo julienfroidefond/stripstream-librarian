@@ -52,6 +52,7 @@ export default defineConfig({
 					items: [
 						{ label: 'Gestion des séries', slug: 'series/management' },
 						{ label: 'Genres', slug: 'series/genres' },
+						{ label: 'Âges', slug: 'series/ages' },
 						{ label: 'Listes de lecture', slug: 'series/reading-lists' },
 						{ label: 'Séries liées & Recommandations', slug: 'series/related' },
 						{ label: 'Notation', slug: 'series/ratings' },

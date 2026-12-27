@@ -13,7 +13,7 @@ type Row = { write: DomainWrite; tags: string[]; paths: string[] };
 const TABLE: Row[] = [
   {
     write: { type: "series.updated", seriesId: "s1" },
-    tags: ["series", "series:s1"],
+    tags: ["series", "series:s1", "metadata-gaps"],
     paths: ["/series", "/series/s1"],
   },
   {
@@ -48,12 +48,12 @@ const TABLE: Row[] = [
   },
   {
     write: { type: "book.updated", bookId: "b1", seriesId: "s1" },
-    tags: ["books", "series", "series:s1"],
+    tags: ["books", "series", "series:s1", "metadata-gaps"],
     paths: ["/books", "/books/b1", "/series", "/series/s1"],
   },
   {
     write: { type: "book.updated", bookId: "b1", seriesId: null },
-    tags: ["books", "series"],
+    tags: ["books", "series", "metadata-gaps"],
     paths: ["/books", "/books/b1", "/series"],
   },
   {
@@ -70,6 +70,11 @@ const TABLE: Row[] = [
     write: { type: "readingProgress.changed", seriesId: null },
     tags: ["stats", "books", "series"],
     paths: ["/", "/series"],
+  },
+  {
+    write: { type: "ages.changed", seriesIds: ["s1"] },
+    tags: ["series", "series:s1", "metadata-gaps"],
+    paths: ["/ages", "/series"],
   },
   {
     write: { type: "genres.changed" },

@@ -10,17 +10,17 @@ use axum::extract::{Query, State};
 use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use sqlx::{PgPool, Row};
+use sqlx::{postgres::PgRow, PgPool, Row};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{error::ApiError, series::SeriesItem, state::AppState};
 
-const DEFAULT_LIMIT: i64 = 100;
-const MAX_LIMIT: i64 = 500;
+pub(crate) const DEFAULT_LIMIT: i64 = 100;
+pub(crate) const MAX_LIMIT: i64 = 500;
 /// Highest accepted `page`: far beyond any real catalogue (500 M series at the
 /// max limit) while keeping `(page - 1) * limit` well inside `i64`.
-const MAX_PAGE: i64 = 1_000_000;
+pub(crate) const MAX_PAGE: i64 = 1_000_000;
 
 /// Parsed `GET /genres/browse` query. Repeated keys (`genres=a&genres=b`) and
 /// their bracketed form (`genres[]=a`) are both accepted.
@@ -198,9 +198,6 @@ pub async fn browse(pool: &PgPool, query: &GenreBrowseQuery) -> Result<GenreBrow
 
 /// SQL predicate shared by the page and its total; `$1..$5` are bound by `load_page`.
 const MATCHED_SERIES: &str = r#"
-    SELECT s.id, s.name, s.library_id, s.status, s.cover_url, s.start_year, s.min_age,
-           s.genres, s.authors, s.description
-    FROM series s
     WHERE ($1::uuid[] IS NULL OR s.library_id = ANY($1))
       AND (NOT $2::bool OR cardinality(s.genres) = 0)
       AND s.genres @> $3::text[]
@@ -208,18 +205,23 @@ const MATCHED_SERIES: &str = r#"
       AND ($5::text IS NULL OR norm_text(s.name) LIKE norm_text($5))
 "#;
 
-async fn load_page(
-    pool: &PgPool,
-    query: &GenreBrowseQuery,
-) -> Result<(Vec<SeriesItem>, i64), ApiError> {
-    let sql = format!(
+/// Page of series matching `filter` (a `WHERE` clause on the alias `s`), sorted
+/// by name, with the total on every row. `limit` and `offset` are placeholders.
+/// Shared by the browse endpoints (genres, ages); read back by `page_items`.
+pub(crate) fn page_sql(filter: &str, limit: &str, offset: &str) -> String {
+    format!(
         r#"
-        WITH matched AS ({MATCHED_SERIES}),
+        WITH matched AS (
+            SELECT s.id, s.name, s.library_id, s.status, s.cover_url, s.start_year, s.min_age,
+                   s.genres, s.authors, s.description
+            FROM series s
+            {filter}
+        ),
         total AS (SELECT COUNT(*)::bigint AS total_count FROM matched),
         page AS (
             SELECT * FROM matched
             ORDER BY lower(name), id
-            LIMIT $6 OFFSET $7
+            LIMIT {limit} OFFSET {offset}
         )
         SELECT
             p.id AS series_id, p.name, p.library_id, p.status AS series_status,
@@ -244,20 +246,11 @@ async fn load_page(
         ) fb ON TRUE
         ORDER BY lower(p.name), p.id
         "#
-    );
-    let q_pattern = query.q.as_deref().map(|q| format!("%{q}%"));
+    )
+}
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
-        .bind(query.library_scope())
-        .bind(query.untagged)
-        .bind(&query.genres)
-        .bind(&query.exclude)
-        .bind(q_pattern)
-        .bind(query.limit)
-        .bind(query.offset())
-        .fetch_all(pool)
-        .await?;
-
+/// Series and total read from the rows of `page_sql`.
+pub(crate) fn page_items(rows: &[PgRow]) -> (Vec<SeriesItem>, i64) {
     let total = rows.first().map(|r| r.get("total_count")).unwrap_or(0);
     let items = rows
         .iter()
@@ -289,7 +282,27 @@ async fn load_page(
             })
         })
         .collect();
-    Ok((items, total))
+    (items, total)
+}
+
+async fn load_page(
+    pool: &PgPool,
+    query: &GenreBrowseQuery,
+) -> Result<(Vec<SeriesItem>, i64), ApiError> {
+    let sql = page_sql(MATCHED_SERIES, "$6", "$7");
+    let q_pattern = query.q.as_deref().map(|q| format!("%{q}%"));
+
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .bind(query.library_scope())
+        .bind(query.untagged)
+        .bind(&query.genres)
+        .bind(&query.exclude)
+        .bind(q_pattern)
+        .bind(query.limit)
+        .bind(query.offset())
+        .fetch_all(pool)
+        .await?;
+    Ok(page_items(&rows))
 }
 
 async fn load_facets(pool: &PgPool, query: &GenreBrowseQuery) -> Result<GenreFacets, ApiError> {

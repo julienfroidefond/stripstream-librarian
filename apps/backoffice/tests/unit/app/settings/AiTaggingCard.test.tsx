@@ -217,6 +217,23 @@ describe("AiTaggingCard", () => {
     ));
   });
 
+  it("saves and restores the age prompt", async () => {
+    const { writer } = renderCard({ ai_tagging: { age_prompt: "custom ages" } });
+    const prompt = screen.getByRole("textbox", { name: "settings.aiAgePromptTitle" });
+    fireEvent.change(prompt, { target: { value: "new age prompt" } });
+    fireEvent.blur(prompt);
+    await waitFor(() => expect(writer).toHaveBeenLastCalledWith(
+      "ai_tagging",
+      expect.objectContaining({ age_prompt: "new age prompt" }),
+    ));
+
+    await userEvent.click(screen.getByRole("button", { name: "settings.aiRestoreDefaultAgePrompt" }));
+    await waitFor(() => expect(writer).toHaveBeenLastCalledWith(
+      "ai_tagging",
+      expect.objectContaining({ age_prompt: expect.stringContaining("minimum reading age") }),
+    ));
+  });
+
   it("tests the connection successfully", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ message: "OK" }) });
     renderCard();

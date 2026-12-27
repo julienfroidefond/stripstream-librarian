@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { Button, Icon, SearchInput, toast } from "@/app/components/ui";
+import { BrowseFilters, SelectAll, ViewHeading } from "@/app/components/SeriesBrowse";
+import { Button, toast } from "@/app/components/ui";
 import type { LibraryDto } from "@/lib/api";
 import {
   browserApi,
@@ -14,7 +15,7 @@ import { batchSubject, type GenreWrite } from "@/lib/genres/actions";
 import { pruneAppliedSuggestions, suggestionsWrites } from "@/lib/genres/suggestions";
 import type { GenreView } from "@/lib/genres/browse";
 import { useTranslation } from "@/lib/i18n/context";
-import { GenreHeading, ViewHeading } from "./GenreHeading";
+import { GenreHeading } from "./GenreHeading";
 import { GenreList } from "./GenreList";
 import { GenreSeriesRow } from "./GenreSeriesRow";
 import { SelectionBar } from "./SelectionBar";
@@ -160,51 +161,23 @@ export function GenresClient({ initialBrowse, libraries }: GenresClientProps) {
           </ViewHeading>
         )}
 
-        <div className="mb-2 flex flex-wrap gap-2">
-          <div className="min-w-0 flex-1 basis-56">
-            <SearchInput
-              type="search"
-              value={list.search}
-              onChange={(event) => list.setSearch(event.target.value)}
-              placeholder={t("genres.searchSeries")}
-              aria-label={t("genres.searchSeries")}
-              icon={<Icon name="search" size="sm" />}
-              className="h-9"
-            />
-          </div>
-          {libraries.length > 1 && (
-            <select
-              aria-label={t("books.library")}
-              value={list.libraryId}
-              onChange={(event) => list.setLibrary(event.target.value)}
-              className="h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">{t("books.allLibraries")}</option>
-              {libraries.map((library) => (
-                <option key={library.id} value={library.id}>
-                  {library.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <BrowseFilters
+          search={list.search}
+          onSearch={list.setSearch}
+          libraryId={list.libraryId}
+          onLibrary={list.setLibrary}
+          libraries={libraries}
+        />
 
         {items.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t(emptyMessage)}</p>
         ) : (
           <>
-            <label className="flex w-fit cursor-pointer items-center gap-3.5 py-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={selectedIds.length === items.length}
-                ref={(node) => {
-                  if (node) node.indeterminate = selectedIds.length > 0 && selectedIds.length < items.length;
-                }}
-                onChange={() => setChecked(selectedIds.length === items.length ? new Set() : shownIds)}
-                className="h-[18px] w-[18px] cursor-pointer accent-primary"
-              />
-              {t("genres.selectAll")}
-            </label>
+            <SelectAll
+              selected={selectedIds.length}
+              total={items.length}
+              onChange={() => setChecked(selectedIds.length === items.length ? new Set() : shownIds)}
+            />
             <ul className={`border-t border-border transition-opacity ${list.loading ? "opacity-60" : ""}`}>
               {items.map((item) => (
                 <GenreSeriesRow
