@@ -265,7 +265,7 @@ pub async fn list_torrent_downloads(
                 content_path: row.get("content_path"),
                 status: {
                     let raw: String = row.get("status");
-                    match TorrentStatus::try_from(raw.as_str()) {
+                    match raw.parse::<TorrentStatus>() {
                         Ok(status) => status,
                         Err(_) => {
                             warn!(
@@ -316,7 +316,7 @@ pub async fn delete_torrent_download(
     let qb_hash: Option<String> = row.get("qb_hash");
     let qb_owned: bool = row.get("qb_owned");
     let status: String = row.get("status");
-    let status = TorrentStatus::try_from(status.as_str()).ok();
+    let status = status.parse::<TorrentStatus>().ok();
 
     match status {
         // Cancel the transfer in its backend.
@@ -399,7 +399,8 @@ pub async fn retry_torrent_import(
     .ok_or_else(|| ApiError::not_found("torrent download not found"))?;
 
     let status: String = row.get("status");
-    let status = TorrentStatus::try_from(status.as_str())
+    let status = status
+        .parse::<TorrentStatus>()
         .map_err(|_| ApiError::internal("unknown torrent download status"))?;
     if status == TorrentStatus::Importing {
         return Err(ApiError::conflict("an import is already running"));
