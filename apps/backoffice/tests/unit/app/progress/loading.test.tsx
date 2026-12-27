@@ -15,10 +15,8 @@ describe("ProgressLoading", () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getByTestId("loading-header")).toBeInTheDocument();
     expect(screen.getByTestId("loading-user-tabs").children).toHaveLength(3);
-    expect(screen.getByTestId("loading-stats").children).toHaveLength(3);
     expect(screen.getByTestId("loading-currently-reading").querySelectorAll(".skeleton-shimmer").length).toBeGreaterThan(0);
     expect(screen.getByTestId("loading-series").querySelectorAll(".skeleton-shimmer").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("loading-recent").querySelectorAll(".skeleton-shimmer").length).toBeGreaterThan(0);
     expect(container.querySelector(".animate-spin")).toBeNull();
     expect(screen.queryByText("Chargement…")).not.toBeInTheDocument();
   });

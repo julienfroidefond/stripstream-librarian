@@ -92,12 +92,17 @@ reste à lire).
 
 La page **Progression** (menu principal) affiche une vue transversale par utilisateur :
 
-- livres en cours de lecture
-- livres lus récemment
-- statuts par série (uniquement les séries commencées ou terminées), affichables en **liste** ou en **grille de couvertures** via le bouton en haut à droite de la section (le choix est mémorisé dans le navigateur)
-- note personnelle de l'utilisateur (`★ n/10`) affichée sur chaque série notée, et tri des séries par **Récents** (ordre par défaut) ou par **Note** (décroissante, séries non notées en dernier)
-- vue dépliable par série : en cliquant une série (ligne ou couverture), les tomes s'affichent avec couverture et état de lecture
-- bouton **Markdown** : télécharge un digest `stripstream-<utilisateur>.md` pensé pour un agent IA, avec les séries notées triées par note (les goûts du lecteur), les livres en cours, les séries en cours et les lectures récentes
+- **choix du lecteur** en haut de page, avec son nombre de livres lus et en cours
+- **En ce moment** : les dernières lectures en cours, avec le tome, la page et la date de lecture
+- **séries** commencées ou terminées, filtrables par **En cours**, **À jour** ou **Toutes**, avec une recherche par nom (sans tenir compte des accents) et un tri par **Récents** (ordre par défaut) ou par **Note** (décroissante, séries non notées en dernier). Les hors-séries non lus n'empêchent pas une série d'être « À jour »
+- **un segment par tome** : lu, en cours (rempli selon la page atteinte) ou non lu. Au-delà de 30 tomes, une barre unique les remplace
+- vue dépliable par série : en cliquant une série, les tomes s'affichent avec couverture et état de lecture. Au-delà de 16 tomes, seuls ceux autour du tome en cours apparaissent, avec un bouton pour tous les afficher
+- onglet **Historique** : les 30 derniers tomes lus, regroupés par période puis par série
+
+Le menu **Plus d'options** (icône ⋯) permet :
+
+- de basculer entre **liste** et **grille de couvertures** (le choix est mémorisé dans le navigateur)
+- d'**exporter en Markdown** : télécharge un digest `stripstream-<utilisateur>.md` pensé pour un agent IA, avec les séries notées triées par note (les goûts du lecteur), les livres en cours, les séries en cours et les lectures récentes
 
 Ces données sont rendues côté serveur : le contenu est présent dès le premier affichage, et un squelette de chargement accompagne la navigation vers la page.
 

@@ -28,6 +28,8 @@ const overview = [
         title: "Book1",
         series: "Series1",
         series_id: "s1",
+        volume: 1,
+        volume_type: "regular",
         current_page: 5,
         page_count: 10,
         last_read_at: "2024-01-01",
@@ -53,7 +55,6 @@ describe("ProgressPage", () => {
     expect(api.getReadingOverview).toHaveBeenCalledTimes(1);
     expect(screen.getByText("nav.progress")).toBeInTheDocument();
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getAllByText("Book1").length).toBeGreaterThan(0);
     expect(screen.getByText("Series1")).toBeInTheDocument();
     expect(screen.queryByText("Chargement…")).not.toBeInTheDocument();
   });

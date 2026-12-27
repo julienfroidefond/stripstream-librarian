@@ -9,7 +9,7 @@ test.describe("progression de lecture", () => {
     // Data-dependent: the e2e reader may not have read anything yet. The page
     // must still render either the empty state or the reading statistics.
     await expect(page.locator("main")).toContainText(
-      /No reading activity|books read|series in progress/
+      /No reading activity|books read/
     );
   });
 });

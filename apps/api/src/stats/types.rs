@@ -166,6 +166,8 @@ pub struct UserReadingOverviewItem {
     pub title: String,
     pub series: Option<String>,
     pub series_id: Option<String>,
+    pub volume: Option<i32>,
+    pub volume_type: String,
     pub current_page: i32,
     pub page_count: i32,
     pub last_read_at: Option<String>,
@@ -207,6 +209,17 @@ pub struct StatsBreakdownResponse {
     pub downloads: DownloadStats,
 }
 
+/// Reading state of one volume, light enough to be listed for every series.
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct UserReadingOverviewVolume {
+    pub volume: Option<i32>,
+    pub volume_type: String,
+    /// Reading status: "unread", "reading", or "read"
+    pub status: String,
+    pub current_page: i32,
+    pub page_count: i32,
+}
+
 #[derive(Serialize, Deserialize, ToSchema)]
 pub struct UserReadingOverviewSeries {
     pub series_id: Option<String>,
@@ -220,6 +233,9 @@ pub struct UserReadingOverviewSeries {
     pub last_read_at: Option<String>,
     /// Current user's own rating for the series (half-star scale: 1-10), if any.
     pub user_rating: Option<i16>,
+    /// Every volume of the series in reading order. Empty for the bucket of
+    /// books without a series, which is unbounded and has no volume order.
+    pub volumes: Vec<UserReadingOverviewVolume>,
 }
 
 #[derive(Serialize, ToSchema)]

@@ -411,6 +411,7 @@ pub struct ClientApiDoc;
             crate::stats::UserReadingOverviewItem,
             crate::stats::UserReadingOverviewSeries,
             crate::stats::UserReadingOverviewSeriesBook,
+            crate::stats::UserReadingOverviewVolume,
             // Libraries
             crate::libraries::LibraryResponse,
             crate::libraries::CreateLibraryRequest,

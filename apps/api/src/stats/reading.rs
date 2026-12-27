@@ -75,6 +75,8 @@ pub async fn get_reading_overview(
                         'title', b.title,
                         'series', s.name,
                         'series_id', b.series_id::text,
+                        'volume', b.volume,
+                        'volume_type', b.volume_type,
                         'current_page', COALESCE(brp.current_page, 0),
                         'page_count', COALESCE(b.page_count, 0),
                         'last_read_at', TO_CHAR(brp.last_read_at, 'YYYY-MM-DD')
@@ -90,6 +92,8 @@ pub async fn get_reading_overview(
                         'title', b2.title,
                         'series', s2.name,
                         'series_id', b2.series_id::text,
+                        'volume', b2.volume,
+                        'volume_type', b2.volume_type,
                         'current_page', 0,
                         'page_count', COALESCE(b2.page_count, 0),
                         'last_read_at', TO_CHAR(brp2.last_read_at, 'YYYY-MM-DD')
@@ -116,7 +120,8 @@ pub async fn get_reading_overview(
                                 - COALESCE(us.books_read, 0)
                                 - COALESCE(us.books_reading, 0),
                             'last_read_at', TO_CHAR(us.last_read_at, 'YYYY-MM-DD'),
-                            'user_rating', sur.rating
+                            'user_rating', sur.rating,
+                            'volumes', sv.volumes
                         )
                         ORDER BY us.last_read_at DESC NULLS LAST, st.series_name ASC
                     ),
@@ -127,6 +132,28 @@ pub async fn get_reading_overview(
                     ON us.user_id = u.id AND us.series_key = st.series_key
                 LEFT JOIN series_user_ratings sur
                     ON sur.series_id = st.series_id AND sur.user_id = u.id
+                CROSS JOIN LATERAL (
+                    SELECT COALESCE(
+                        json_agg(
+                            json_build_object(
+                                'volume', bv.volume,
+                                'volume_type', bv.volume_type,
+                                'status', COALESCE(brpv.status, 'unread'),
+                                'current_page', COALESCE(brpv.current_page, 0),
+                                'page_count', COALESCE(bv.page_count, 0)
+                            )
+                            ORDER BY
+                                CASE WHEN bv.volume_type = 'regular' THEN 0 ELSE 1 END,
+                                bv.volume NULLS LAST,
+                                bv.title
+                        ),
+                        '[]'::json
+                    ) AS volumes
+                    FROM books bv
+                    LEFT JOIN book_reading_progress brpv
+                        ON brpv.book_id = bv.id AND brpv.user_id = u.id
+                    WHERE bv.series_id = st.series_id
+                ) sv
                 WHERE us.books_read + us.books_reading > 0
             ) AS series_progress
         FROM users u

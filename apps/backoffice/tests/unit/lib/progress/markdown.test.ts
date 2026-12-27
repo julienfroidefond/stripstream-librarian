@@ -21,6 +21,7 @@ function series(
     books_unread: 3,
     last_read_at: "2026-01-01",
     user_rating: null,
+    volumes: [],
     ...overrides,
   };
 }
@@ -38,6 +39,8 @@ const user: UserReadingOverviewDto = {
       title: "Tome en cours",
       series: "Série A",
       series_id: "s1",
+      volume: null,
+      volume_type: "regular",
       current_page: 25,
       page_count: 100,
       last_read_at: "2026-01-03",
@@ -54,6 +57,8 @@ const user: UserReadingOverviewDto = {
       title: "Dernier lu",
       series: "Série B",
       series_id: "s2",
+      volume: null,
+      volume_type: "regular",
       current_page: 0,
       page_count: 200,
       last_read_at: "2026-01-02",
