@@ -115,7 +115,8 @@ pub async fn get_reading_overview(
                             'books_unread', st.books_total
                                 - COALESCE(us.books_read, 0)
                                 - COALESCE(us.books_reading, 0),
-                            'last_read_at', TO_CHAR(us.last_read_at, 'YYYY-MM-DD')
+                            'last_read_at', TO_CHAR(us.last_read_at, 'YYYY-MM-DD'),
+                            'user_rating', sur.rating
                         )
                         ORDER BY us.last_read_at DESC NULLS LAST, st.series_name ASC
                     ),
@@ -124,6 +125,8 @@ pub async fn get_reading_overview(
                 FROM series_totals st
                 JOIN user_series us
                     ON us.user_id = u.id AND us.series_key = st.series_key
+                LEFT JOIN series_user_ratings sur
+                    ON sur.series_id = st.series_id AND sur.user_id = u.id
                 WHERE us.books_read + us.books_reading > 0
             ) AS series_progress
         FROM users u

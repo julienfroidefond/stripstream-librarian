@@ -218,6 +218,8 @@ pub struct UserReadingOverviewSeries {
     pub books_reading: i64,
     pub books_unread: i64,
     pub last_read_at: Option<String>,
+    /// Current user's own rating for the series (half-star scale: 1-10), if any.
+    pub user_rating: Option<i16>,
 }
 
 #[derive(Serialize, ToSchema)]

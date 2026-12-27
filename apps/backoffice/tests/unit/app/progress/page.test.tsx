@@ -21,6 +21,7 @@ const overview = [
     books_reading: 1,
     series_in_progress: 1,
     last_read_at: "2024-01-01",
+    user_rating: null,
     currently_reading: [
       {
         book_id: "b1",

@@ -95,7 +95,9 @@ La page **Progression** (menu principal) affiche une vue transversale par utilis
 - livres en cours de lecture
 - livres lus récemment
 - statuts par série (uniquement les séries commencées ou terminées), affichables en **liste** ou en **grille de couvertures** via le bouton en haut à droite de la section (le choix est mémorisé dans le navigateur)
+- note personnelle de l'utilisateur (`★ n/10`) affichée sur chaque série notée, et tri des séries par **Récents** (ordre par défaut) ou par **Note** (décroissante, séries non notées en dernier)
 - vue dépliable par série : en cliquant une série (ligne ou couverture), les tomes s'affichent avec couverture et état de lecture
+- bouton **Markdown** : télécharge un digest `stripstream-<utilisateur>.md` pensé pour un agent IA, avec les séries notées triées par note (les goûts du lecteur), les livres en cours, les séries en cours et les lectures récentes
 
 Ces données sont rendues côté serveur : le contenu est présent dès le premier affichage, et un squelette de chargement accompagne la navigation vers la page.
 
