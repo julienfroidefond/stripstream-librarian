@@ -37,7 +37,7 @@ async fn status_of(pool: &PgPool, id: Uuid) -> TorrentStatus {
         .fetch_one(pool)
         .await
         .unwrap();
-    TorrentStatus::try_from(raw.as_str()).unwrap()
+    raw.parse::<TorrentStatus>().unwrap()
 }
 
 #[test]
@@ -90,9 +90,9 @@ fn every_status_round_trips_through_its_name() {
         TorrentStatus::NoFilesImported,
         TorrentStatus::Error,
     ] {
-        assert_eq!(TorrentStatus::try_from(status.as_str()).unwrap(), status);
+        assert_eq!(status.as_str().parse::<TorrentStatus>().unwrap(), status);
     }
-    assert!(TorrentStatus::try_from("failed").is_err());
+    assert!("failed".parse::<TorrentStatus>().is_err());
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]

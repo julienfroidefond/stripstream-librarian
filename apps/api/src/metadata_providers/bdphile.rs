@@ -318,7 +318,7 @@ fn parse_album_ratings(doc: &Html) -> Option<(f64, i64)> {
             votes_total += votes;
         }
     }
-    (votes_total > 0).then(|| (weighted / votes_total as f64, votes_total))
+    (votes_total > 0).then_some((weighted / votes_total as f64, votes_total))
 }
 
 async fn get_series_impl(external_id: &str, base: &str) -> Result<SeriesCandidate, String> {

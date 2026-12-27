@@ -14,6 +14,13 @@ import type {
   UserReadingOverviewSeriesDto,
 } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  buildReadingOverviewMarkdown,
+  downloadMarkdownFile,
+  readingOverviewFilename,
+  sortReadingSeries,
+  type SeriesSort,
+} from "@/lib/progress/markdown";
 
 const SERIES_PREVIEW_COUNT = 8;
 
@@ -330,8 +337,15 @@ function SeriesRow({ item, userId }: { item: UserReadingOverviewSeriesDto; userI
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline justify-between gap-3">
             <span className="text-sm font-medium text-foreground truncate">{item.series_name}</span>
-            <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-              {item.books_read}/{item.books_total}
+            <span className="flex items-center gap-2 shrink-0 tabular-nums">
+              {item.user_rating != null && (
+                <span className="text-xs font-medium text-warning" title={t("settings.readingOverview.myRating")}>
+                  ★ {item.user_rating}/10
+                </span>
+              )}
+              <span className="text-xs text-muted-foreground">
+                {item.books_read}/{item.books_total}
+              </span>
             </span>
           </div>
           <div className="mt-1.5">
@@ -383,6 +397,14 @@ function SeriesCard({ item, userId }: { item: UserReadingOverviewSeriesDto; user
               <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
                 <Icon name="series" size="lg" />
               </div>
+            )}
+            {item.user_rating != null && (
+              <span
+                className="absolute top-1 left-1 rounded-full bg-black/60 text-warning text-3xs px-1.5 py-0.5 tabular-nums backdrop-blur-sm"
+                title={t("settings.readingOverview.myRating")}
+              >
+                ★ {item.user_rating}/10
+              </span>
             )}
             <span className="absolute top-1 right-1 rounded-full bg-black/60 text-white text-3xs px-1.5 py-0.5 tabular-nums backdrop-blur-sm">
               {item.books_read}/{item.books_total}
@@ -462,10 +484,17 @@ function SeriesList({
 }
 
 function UserOverview({ user }: { user: UserReadingOverviewDto }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [seriesView, setSeriesView] = useSeriesView();
+  const [seriesSort, setSeriesSort] = useState<SeriesSort>("recent");
   const recentlyRead = user.recently_read ?? [];
   const seriesProgress = user.series_progress ?? [];
+  const sortedSeries = sortReadingSeries(seriesProgress, seriesSort);
+
+  const handleExport = () => {
+    const markdown = buildReadingOverviewMarkdown(user, locale);
+    downloadMarkdownFile(readingOverviewFilename(user.username), markdown);
+  };
 
   return (
     <div className="space-y-6">
@@ -490,11 +519,34 @@ function UserOverview({ user }: { user: UserReadingOverviewDto }) {
         <section data-reveal className="min-w-0">
           <SectionTitle
             count={seriesProgress.length}
-            action={<SeriesViewToggle view={seriesView} onChange={setSeriesView} />}
+            action={
+              <span className="flex items-center gap-1.5">
+                <select
+                  aria-label={t("settings.readingOverview.sortLabel")}
+                  value={seriesSort}
+                  onChange={(event) => setSeriesSort(event.target.value as SeriesSort)}
+                  className="h-7 rounded-md border border-border bg-card px-1.5 text-2xs text-foreground"
+                >
+                  <option value="recent">{t("settings.readingOverview.sortRecent")}</option>
+                  <option value="rating">{t("settings.readingOverview.sortRating")}</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  aria-label={t("settings.readingOverview.exportMarkdown")}
+                  title={t("settings.readingOverview.exportMarkdown")}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-2xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                >
+                  <Icon name="download" size="sm" />
+                  <span className="hidden sm:inline">Markdown</span>
+                </button>
+                <SeriesViewToggle view={seriesView} onChange={setSeriesView} />
+              </span>
+            }
           >
             {t("settings.readingOverview.seriesStatuses")}
           </SectionTitle>
-          <SeriesList series={seriesProgress} userId={user.user_id} view={seriesView} />
+          <SeriesList series={sortedSeries} userId={user.user_id} view={seriesView} />
         </section>
 
         {recentlyRead.length > 0 && (

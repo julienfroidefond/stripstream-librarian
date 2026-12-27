@@ -865,7 +865,8 @@ pub async fn restart_torrent_download(
     .ok_or_else(|| ApiError::not_found("AllDebrid torrent download not found"))?;
 
     let status: String = row.get("status");
-    let status = TorrentStatus::try_from(status.as_str())
+    let status = status
+        .parse::<TorrentStatus>()
         .map_err(|_| ApiError::internal("unknown torrent download status"))?;
     if status != TorrentStatus::Error {
         return Err(ApiError::bad_request(

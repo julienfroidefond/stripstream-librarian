@@ -97,6 +97,7 @@ export type UserReadingOverviewSeriesDto = {
   books_reading: number;
   books_unread: number;
   last_read_at: string | null;
+  user_rating: number | null;
 };
 
 export type UserReadingOverviewDto = {

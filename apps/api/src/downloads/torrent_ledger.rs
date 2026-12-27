@@ -12,6 +12,7 @@
 //! is normal.
 
 use std::fmt;
+use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -92,10 +93,10 @@ impl fmt::Display for UnknownTorrentStatus {
 
 impl std::error::Error for UnknownTorrentStatus {}
 
-impl TryFrom<&str> for TorrentStatus {
-    type Error = UnknownTorrentStatus;
+impl FromStr for TorrentStatus {
+    type Err = UnknownTorrentStatus;
 
-    fn try_from(raw: &str) -> Result<Self, UnknownTorrentStatus> {
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
         Ok(match raw {
             "downloading" => Self::Downloading,
             "completed" => Self::Completed,
@@ -273,7 +274,7 @@ async fn expect_transition(
 
     match current {
         None => Err(TorrentTransitionError::NotFound(id)),
-        Some(raw) => match TorrentStatus::try_from(raw.as_str()) {
+        Some(raw) => match raw.parse::<TorrentStatus>() {
             Ok(status) => Err(TorrentTransitionError::NotAllowed {
                 id,
                 action,

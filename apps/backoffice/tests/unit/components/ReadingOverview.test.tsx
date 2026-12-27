@@ -53,6 +53,7 @@ const overview: UserReadingOverviewDto[] = [
         books_reading: 1,
         books_unread: 0,
         last_read_at: "2024-01-02",
+        user_rating: 8,
       },
       {
         series_id: null,
@@ -63,6 +64,7 @@ const overview: UserReadingOverviewDto[] = [
         books_reading: 0,
         books_unread: 0,
         last_read_at: null,
+        user_rating: null,
       },
     ],
     recently_read: [
@@ -241,6 +243,7 @@ describe("ReadingOverview", () => {
       books_unread: 1,
       last_read_at: null,
       first_book_id: null,
+      user_rating: null,
     }));
     render(
       <ReadingOverview initialData={[{ ...overview[1], series_progress: series }]} />,
@@ -287,5 +290,64 @@ describe("ReadingOverview", () => {
   it("shows an empty state when there is no activity", () => {
     render(<ReadingOverview initialData={[]} />);
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
+  });
+
+  it("displays the user's rating and sorts series by rating", () => {
+    const series = [
+      { ...overview[0].series_progress[0], series_id: "s1", series_name: "Low", user_rating: 4 },
+      { ...overview[0].series_progress[0], series_id: "s2", series_name: "Unrated", user_rating: null },
+      { ...overview[0].series_progress[0], series_id: "s3", series_name: "High", user_rating: 9 },
+    ];
+    render(<ReadingOverview initialData={[{ ...overview[0], series_progress: series }]} />);
+
+    expect(screen.getByText("★ 9/10")).toBeInTheDocument();
+    expect(screen.getByText("★ 4/10")).toBeInTheDocument();
+    expect(screen.queryByText("★ 0/10")).not.toBeInTheDocument();
+
+    const list = screen.getByTestId("series-list");
+    const names = () => Array.from(list.querySelectorAll("li")).map((li) => li.textContent ?? "");
+    expect(names()[0]).toContain("Low");
+
+    fireEvent.change(screen.getByLabelText("settings.readingOverview.sortLabel"), {
+      target: { value: "rating" },
+    });
+    const sorted = names();
+    expect(sorted[0]).toContain("High");
+    expect(sorted[1]).toContain("Low");
+    expect(sorted[2]).toContain("Unrated");
+  });
+
+  it("exports the reading overview as a Markdown file", async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:stripstream");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
+    let downloadedName = "";
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedName = this.download;
+      });
+
+    try {
+      render(<ReadingOverview initialData={overview} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.exportMarkdown" }));
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(downloadedName).toBe("stripstream-alice.md");
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:stripstream");
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      const blob = createObjectURL.mock.calls[0][0];
+      expect(blob.type).toBe("text/markdown;charset=utf-8");
+      const content = await blob.text();
+      expect(content).toContain("# Stripstream reading profile — Alice");
+      expect(content).toContain("## Rated series (my tastes)");
+      expect(content).toContain("**Serie1** — 8/10");
+    } finally {
+      clickSpy.mockRestore();
+      delete (URL as { createObjectURL?: unknown }).createObjectURL;
+      delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
+    }
   });
 });

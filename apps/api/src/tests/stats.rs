@@ -1400,6 +1400,14 @@ async fn get_reading_overview_aggregates_status_and_series_progress(pool: PgPool
     set_progress(&pool, b2, alice, "reading", Some(3), None).await;
     set_progress(&pool, b3, bob, "read", None, Some(now - Duration::hours(2))).await;
 
+    sqlx::query("INSERT INTO series_user_ratings (user_id, series_id, rating) VALUES ($1, $2, $3)")
+        .bind(alice)
+        .bind(s1)
+        .bind(9i16)
+        .execute(&pool)
+        .await
+        .unwrap();
+
     let Json(resp) = get_reading_overview(State(state)).await.unwrap();
 
     assert_eq!(resp.len(), 2);
@@ -1426,6 +1434,7 @@ async fn get_reading_overview_aggregates_status_and_series_progress(pool: PgPool
     assert_eq!(a_s1.books_unread, 0);
     assert!(a_s1.series_id.is_some());
     assert_eq!(a_s1.first_book_id, Some(b1.to_string()));
+    assert_eq!(a_s1.user_rating, Some(9));
 
     let b = &resp[1];
     assert_eq!(b.books_read, 1);
@@ -1439,6 +1448,7 @@ async fn get_reading_overview_aggregates_status_and_series_progress(pool: PgPool
     let b_s2 = find_series(&b.series_progress, "S2");
     assert_eq!(b_s2.books_read, 1);
     assert_eq!(b_s2.books_unread, 0);
+    assert_eq!(b_s2.user_rating, None);
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
@@ -1480,6 +1490,18 @@ async fn get_reading_overview_series_progress_is_per_user(pool: PgPool) {
     set_progress(&pool, b2, alice, "reading", Some(5), None).await;
     set_progress(&pool, b1, bob, "reading", Some(2), None).await;
 
+    for (user, rating) in [(alice, 10i16), (bob, 4i16)] {
+        sqlx::query(
+            "INSERT INTO series_user_ratings (user_id, series_id, rating) VALUES ($1, $2, $3)",
+        )
+        .bind(user)
+        .bind(s1)
+        .bind(rating)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
     let Json(resp) = get_reading_overview(State(state)).await.unwrap();
 
     let a = resp.iter().find(|u| u.username == "alice").unwrap();
@@ -1488,6 +1510,7 @@ async fn get_reading_overview_series_progress_is_per_user(pool: PgPool) {
     assert_eq!(a_s1.books_read, 1);
     assert_eq!(a_s1.books_reading, 1);
     assert_eq!(a_s1.books_unread, 0);
+    assert_eq!(a_s1.user_rating, Some(10));
 
     let b = resp.iter().find(|u| u.username == "bob").unwrap();
     let b_s1 = find_series(&b.series_progress, "S1");
@@ -1495,6 +1518,7 @@ async fn get_reading_overview_series_progress_is_per_user(pool: PgPool) {
     assert_eq!(b_s1.books_read, 0);
     assert_eq!(b_s1.books_reading, 1);
     assert_eq!(b_s1.books_unread, 1);
+    assert_eq!(b_s1.user_rating, Some(4));
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
