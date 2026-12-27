@@ -24,4 +24,9 @@ Les clés `genres[]` / `library_ids[]` sont aussi acceptées.
   (inclure/exclure, renommage, suppression). La liste est paginée (« Charger plus ») au lieu d'être tronquée.
 - Les types `GenreDto`, `GenreFacet`, `GenreCover`, `GenreBrowseQuery`, `GenreBrowsePage` vivent dans
   `lib/api/genres.ts` ; la page serveur charge la première vue avec `fetchGenreBrowse`.
+- **Depuis la refonte de la page (2026-12)** : une seule vue à la fois (`GenreView` : sans genre, toutes, un
+  genre), sans inclusion ni exclusion multiples, qui n'étaient pas utilisées ; l'API garde `genres`
+  répétable et `exclude`. Après une écriture, `useGenreBrowse.reconcile` relit la page 1 et laisse les
+  lignes visibles en place (`mergeFreshPage`) : une série taguée depuis « Sans genre » peut recevoir un
+  second genre. Changer de vue, de bibliothèque ou de recherche repart d'une liste neuve.
 - `GET /genres` et `GET /genres/untagged-series` restent pour les autres consommateurs.

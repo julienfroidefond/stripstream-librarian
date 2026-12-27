@@ -324,6 +324,7 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
     let summary = summary(&state, Some(library)).await;
 
     assert_eq!(summary.series_total, 2);
+    assert_eq!(summary.series_incomplete, 1);
     assert_eq!(summary.series_no_description, 1);
     assert_eq!(summary.series_no_genre, 1);
     assert_eq!(summary.series_no_authors, 1);
@@ -333,6 +334,7 @@ async fn gap_summary_counts_every_dimension(pool: PgPool) {
     assert_eq!(summary.series_no_min_age, 1);
     assert_eq!(summary.series_no_community_score, 2);
     assert_eq!(summary.books_total, 3);
+    assert_eq!(summary.books_incomplete, 2);
     assert_eq!(summary.books_no_summary, 2);
     assert_eq!(summary.books_no_isbn, 2);
     assert_eq!(summary.books_no_cover, 1);
@@ -795,4 +797,213 @@ async fn list_books_reports_total_beyond_last_page(pool: PgPool) {
     let Json(empty) = list_books(State(state), query(10), None).await.unwrap();
     assert!(empty.items.is_empty());
     assert_eq!(empty.total, 3);
+}
+
+// ---------------------------------------------------------------------------
+// incomplete filter
+// ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn incomplete_series_ignores_the_cover_and_the_community_score(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "incomplete-series").await;
+
+    // No community score anywhere, and no cover here: neither is hand-fillable.
+    insert_series(
+        &pool,
+        library,
+        SeriesSeed {
+            name: "NoCover",
+            cover_url: None,
+            ..Default::default()
+        },
+    )
+    .await;
+    let seeds = [
+        SeriesSeed {
+            name: "NoDescription",
+            description: Some(""),
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoGenre",
+            genres: &[],
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoAuthors",
+            authors: &[],
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoPublishers",
+            publishers: &[],
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoYear",
+            start_year: None,
+            ..Default::default()
+        },
+        SeriesSeed {
+            name: "NoMinAge",
+            min_age: None,
+            ..Default::default()
+        },
+    ];
+    let mut expected = Vec::new();
+    for seed in seeds {
+        expected.push(insert_series(&pool, library, seed).await);
+    }
+
+    assert_eq!(
+        sorted(series_ids(&state, library, "incomplete").await),
+        sorted(expected)
+    );
+    assert_eq!(summary(&state, Some(library)).await.series_incomplete, 6);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn incomplete_books_ignore_the_cover(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "incomplete-books").await;
+    let numbered = || BookSeed {
+        volume: Some(1),
+        ..Default::default()
+    };
+
+    insert_book(
+        &pool,
+        library,
+        BookSeed {
+            thumbnail_path: None,
+            ..numbered()
+        },
+    )
+    .await;
+    // The legacy `author` column alone is enough to have an author.
+    insert_book(
+        &pool,
+        library,
+        BookSeed {
+            authors: &[],
+            ..numbered()
+        },
+    )
+    .await;
+    let seeds = [
+        BookSeed {
+            summary: None,
+            ..numbered()
+        },
+        BookSeed {
+            isbn: Some(""),
+            ..numbered()
+        },
+        BookSeed {
+            authors: &[],
+            author: None,
+            ..numbered()
+        },
+        BookSeed {
+            publish_date: None,
+            ..numbered()
+        },
+        BookSeed {
+            language: None,
+            ..numbered()
+        },
+        BookSeed::default(),
+    ];
+    let mut expected = Vec::new();
+    for seed in seeds {
+        expected.push(insert_book(&pool, library, seed).await);
+    }
+
+    assert_eq!(
+        sorted(book_ids(&state, library, "incomplete").await),
+        sorted(expected)
+    );
+    assert_eq!(summary(&state, Some(library)).await.books_incomplete, 6);
+}
+
+// ---------------------------------------------------------------------------
+// per-series gaps
+// ---------------------------------------------------------------------------
+
+async fn series_gaps(state: &AppState, ids: String) -> Result<Vec<SeriesGaps>, ApiError> {
+    get_series_gaps(State(state.clone()), Query(SeriesGapsQuery { ids }))
+        .await
+        .map(|Json(gaps)| gaps)
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn series_gaps_agree_with_the_list_filters(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "series-detail").await;
+    let empty = insert_series(
+        &pool,
+        library,
+        SeriesSeed {
+            name: "Empty",
+            genres: &[],
+            authors: &[],
+            publishers: &[],
+            description: None,
+            start_year: None,
+            cover_url: None,
+            min_age: None,
+        },
+    )
+    .await;
+    let complete = insert_series(&pool, library, SeriesSeed::default()).await;
+    let link = insert_approved_link(&pool, library, complete, Some(8.0), Some(10.0)).await;
+
+    let gaps = series_gaps(&state, format!("{empty},{complete},{}", Uuid::new_v4()))
+        .await
+        .unwrap();
+
+    assert_eq!(gaps.len(), 2, "unknown ids are omitted");
+    let of = |id: Uuid| gaps.iter().find(|g| g.series_id == id).unwrap();
+    assert!(of(complete).gaps.is_empty());
+    assert_eq!(of(complete).link_id, Some(link));
+    assert_eq!(of(complete).link_provider.as_deref(), Some("test"));
+    assert_eq!(of(empty).link_id, None);
+    assert_eq!(of(empty).gaps.len(), 8);
+    for gap in &of(empty).gaps {
+        assert_eq!(series_ids(&state, library, gap).await, vec![empty], "{gap}");
+    }
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn series_gaps_link_prefers_the_primary_provider(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "series-links").await;
+    let series = insert_series(&pool, library, SeriesSeed::default()).await;
+    let primary = insert_approved_link(&pool, library, series, None, None).await;
+    sqlx::query(
+        "UPDATE external_metadata_links SET is_primary = true, provider = 'main' WHERE id = $1",
+    )
+    .bind(primary)
+    .execute(&pool)
+    .await
+    .unwrap();
+    insert_approved_link(&pool, library, series, None, None).await;
+
+    let gaps = series_gaps(&state, series.to_string()).await.unwrap();
+
+    assert_eq!(gaps[0].link_id, Some(primary));
+    assert_eq!(gaps[0].link_provider.as_deref(), Some("main"));
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn series_gaps_validate_the_ids(pool: PgPool) {
+    let state = test_state(pool.clone());
+
+    assert!(series_gaps(&state, String::new()).await.unwrap().is_empty());
+    let too_many = vec![Uuid::new_v4().to_string(); MAX_DETAIL_IDS + 1].join(",");
+    for ids in ["nope".to_string(), too_many] {
+        let error = series_gaps(&state, ids).await.err().unwrap();
+        assert_eq!(error.status, StatusCode::BAD_REQUEST);
+    }
 }

@@ -29,7 +29,7 @@ pub use handlers::{
 };
 
 // Re-export metadata-gap summary (used by main.rs routes and openapi.rs paths/schemas)
-pub use gaps::{get_gap_summary, GapSummary};
+pub use gaps::{get_gap_summary, get_series_gaps, GapSummary, SeriesGaps};
 
 // Re-export batch (used by main.rs routes, openapi.rs paths/schemas, job_poller.rs)
 pub(crate) use batch::process_metadata_batch;

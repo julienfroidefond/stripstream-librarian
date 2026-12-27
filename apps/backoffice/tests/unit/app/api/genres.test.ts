@@ -16,6 +16,7 @@ import { GET as listGenres } from "@/app/api/genres/route";
 import { PATCH as patchGenre, DELETE as deleteGenre } from "@/app/api/genres/[name]/route";
 import { POST as aiSuggest } from "@/app/api/genres/ai-suggest/route";
 import { POST as assign } from "@/app/api/genres/assign/route";
+import { POST as unassign } from "@/app/api/genres/unassign/route";
 import { GET as untagged } from "@/app/api/genres/untagged-series/route";
 import { GET as browseGenres } from "@/app/api/genres/browse/route";
 import { GET as readingOverview } from "@/app/api/reading-overview/route";
@@ -66,6 +67,14 @@ describe("/api/genres", () => {
     const body = { genre: "SF", series_ids: ["s1"] };
     expect((await assign(jsonRequest("/api/genres/assign", { method: "POST", body }))).status).toBe(200);
     expect(vi.mocked(revalidateTag)).toHaveBeenCalledWith("series:s1", { expire: 0 });
+  });
+
+  it("POST unassign forwards body", async () => {
+    mockApi.mockResolvedValue({ ok: true });
+    const body = { genre: "SF", series_ids: ["s2"] };
+    expect((await unassign(jsonRequest("/api/genres/unassign", { method: "POST", body }))).status).toBe(200);
+    expect(mockApi).toHaveBeenCalledWith("/genres/unassign", { method: "POST", body: JSON.stringify(body) });
+    expect(vi.mocked(revalidateTag)).toHaveBeenCalledWith("series:s2", { expire: 0 });
   });
 
   it("GET browse forwards the repeated-key query", async () => {

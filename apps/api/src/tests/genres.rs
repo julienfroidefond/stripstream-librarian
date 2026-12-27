@@ -461,6 +461,49 @@ async fn delete_genre_is_case_sensitive(pool: PgPool) {
 }
 
 // ---------------------------------------------------------------------------
+// unassign_genre
+// ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn unassign_genre_only_touches_targeted_series(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let targeted = create_series(&pool, library, "S1", &["Action", "Drama"]).await;
+    let untagged = create_series(&pool, library, "S2", &["Drama"]).await;
+    let other = create_series(&pool, library, "S3", &["Action"]).await;
+    set_series_updated_at(&pool, targeted, "2000-01-01T00:00:00Z").await;
+    set_series_updated_at(&pool, untagged, "2000-01-01T00:00:00Z").await;
+    let old: DateTime<Utc> = "2000-01-01T00:00:00Z".parse().unwrap();
+
+    let Json(res): Json<Value> = unassign_genre(
+        State(state),
+        assign_body("Action", vec![targeted, untagged, Uuid::new_v4()]),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(res, json!({ "ok": true }));
+    assert_eq!(genres_of(&pool, targeted).await, vec!["Drama"]);
+    assert_eq!(genres_of(&pool, untagged).await, vec!["Drama"]);
+    assert_eq!(genres_of(&pool, other).await, vec!["Action"]);
+    assert!(updated_at_of(&pool, targeted).await > old);
+    assert_eq!(updated_at_of(&pool, untagged).await, old);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn unassign_genre_rejects_empty_input(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1", &["Action"]).await;
+
+    for body in [assign_body("", vec![series]), assign_body("Action", vec![])] {
+        let err = expect_err(unassign_genre(State(state.clone()), body).await);
+        assert_eq!(err.status, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(genres_of(&pool, series).await, vec!["Action"]);
+}
+
+// ---------------------------------------------------------------------------
 // assign_genre
 // ---------------------------------------------------------------------------
 

@@ -1,8 +1,8 @@
 /**
  * Write seam for the genre workshop (rename / delete / assign / AI tag).
  *
- * The genres page writes five times: it renames a genre, deletes one, assigns
- * a genre to the selected series, applies an AI-suggested tag and applies an
+ * The genres page writes six times: it renames a genre, deletes one, assigns
+ * a genre to series, removes one from a series, applies an AI-suggested tag and applies an
  * AI-suggested minimum age. Each workflow used to replay the same
  * `setBusy(true)` / try / reload / toast / finally skeleton and share one
  * global `busy` flag, so renaming one genre blocked the assignment of another
@@ -32,6 +32,7 @@ export type GenreWrite =
   | { readonly type: "rename"; readonly from: string; readonly to: string }
   | { readonly type: "delete"; readonly name: string }
   | { readonly type: "assign"; readonly genre: string; readonly seriesIds: readonly string[] }
+  | { readonly type: "unassign"; readonly genre: string; readonly seriesId: string }
   | { readonly type: "applySuggestion"; readonly genre: string; readonly seriesId: string }
   | {
       readonly type: "applyAgeSuggestion";
@@ -69,6 +70,7 @@ export interface GenreActionsApi {
   rename(oldName: string, newName: string): Promise<void>;
   remove(name: string): Promise<void>;
   assign(genre: string, seriesIds: string[]): Promise<void>;
+  unassign(genre: string, seriesIds: string[]): Promise<void>;
   setMinAge(seriesId: string, minAge: number): Promise<unknown>;
 }
 
@@ -129,6 +131,8 @@ function writeKey(write: GenreWrite): string {
       return `delete\u0000${write.name}`;
     case "assign":
       return `assign\u0000${write.genre}\u0000${[...write.seriesIds].sort().join("\u0001")}`;
+    case "unassign":
+      return `unassign\u0000${write.genre}\u0000${write.seriesId}`;
     case "applySuggestion":
       return `applySuggestion\u0000${write.genre}\u0000${write.seriesId}`;
     case "applyAgeSuggestion":
@@ -144,6 +148,7 @@ function subjectOf(write: GenreWrite): string {
     case "delete":
       return write.name;
     case "assign":
+    case "unassign":
     case "applySuggestion":
       return write.genre;
     case "applyAgeSuggestion":
@@ -214,6 +219,9 @@ export function createGenreActionStore({
         break;
       case "assign":
         await api.assign(write.genre, [...write.seriesIds]);
+        break;
+      case "unassign":
+        await api.unassign(write.genre, [write.seriesId]);
         break;
       case "applySuggestion":
         await api.assign(write.genre, [write.seriesId]);

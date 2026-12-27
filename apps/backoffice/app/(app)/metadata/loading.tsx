@@ -1,32 +1,13 @@
-import {
-  FilterBarSkeleton,
-  PageHeaderSkeleton,
-  PageTabsSkeleton,
-  TableCardSkeleton,
-} from "@/app/components/PageSkeleton";
 import { Skeleton } from "@/app/components/ui";
 import { getServerTranslations } from "@/lib/i18n/server";
 
-/** One placeholder width per column of the metadata tables. */
-const METADATA_COLUMNS = [
-  "h-12 w-9", // cover
-  "h-4 w-40", // name / title
-  "h-4 w-20", // provider / series
-  "h-4 w-16", // status / volume
-  "h-4 w-10", // year / authors
-  "h-4 w-32", // genres / language
-  "h-4 w-8", // volumes / pages
-  "h-4 w-8", // missing / format
-  "h-4 w-12", // rating / summary
-];
-
 /**
- * Instant loading boundary for the metadata-gaps page.
+ * Instant loading boundary for the metadata page.
  *
- * Navigating between gap chips / tabs re-renders the whole server segment.
- * Without a `loading.tsx`, the UI stays frozen on the previous screen until the
- * new RSC payload arrives. This skeleton gives immediate feedback (and enables
- * the prefetch/streaming boundary) so filter clicks never feel stuck.
+ * Changing view or tab re-renders the whole server segment. Without a
+ * `loading.tsx`, the UI stays frozen on the previous screen until the new RSC
+ * payload arrives. This skeleton gives immediate feedback (and enables the
+ * prefetch/streaming boundary) so clicks never feel stuck.
  */
 export default async function MetadataLoading() {
   const { t } = await getServerTranslations();
@@ -35,22 +16,36 @@ export default async function MetadataLoading() {
     <div aria-busy="true">
       <span className="sr-only">{t("common.loading")}</span>
 
-      <PageHeaderSkeleton titleWidth="w-64" subtitle />
-      <PageTabsSkeleton count={2} widths={["w-20", "w-16"]} compact />
-      <FilterBarSkeleton filters={1} />
-
-      {/* Gap chips: "all" + one per gap of the current tab. */}
-      <div data-testid="loading-gap-chips" className="mb-4 flex flex-wrap gap-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-32 rounded-full" />
-        ))}
+      <Skeleton className="mb-6 h-9 w-56" />
+      <div data-testid="loading-tabs" className="mb-6 flex gap-7 border-b border-border pb-3">
+        <Skeleton className="h-5 w-36" />
+        <Skeleton className="h-5 w-36" />
       </div>
 
-      <div data-testid="loading-result-count">
-        <Skeleton className="mb-4 h-4 w-40" />
-      </div>
+      <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-[200px_minmax(0,1fr)]">
+        {/* "To complete", one entry per field, "all". */}
+        <div data-testid="loading-views" className="flex gap-2 overflow-hidden md:flex-col">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <Skeleton key={i} className="h-7 w-28 shrink-0 md:w-full" />
+          ))}
+        </div>
 
-      <TableCardSkeleton rows={8} columns={METADATA_COLUMNS} />
+        <div className="min-w-0">
+          <div data-testid="loading-filters" className="mb-2 flex gap-2">
+            <Skeleton className="h-9 flex-1" />
+            <Skeleton className="h-9 w-36" />
+          </div>
+          <div data-testid="loading-rows">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4 border-b border-border py-2.5">
+                <Skeleton className="h-[60px] w-10 shrink-0" />
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="ml-auto h-9 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

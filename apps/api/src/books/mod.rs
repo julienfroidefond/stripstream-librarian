@@ -56,7 +56,7 @@ pub struct ListBooksQuery {
     /// Filter by metadata provider: "linked" (any provider), "unlinked" (no provider), or a specific provider name
     #[schema(value_type = Option<String>, example = "linked")]
     pub metadata_provider: Option<String>,
-    /// Filter by metadata gap: "no_summary", "no_isbn", "no_cover", "no_author", "no_publish_date", "no_language", or "no_volume"
+    /// Filter by metadata gap: "no_summary", "no_isbn", "no_cover", "no_author", "no_publish_date", "no_language", "no_volume", or "incomplete" (any of them but the cover)
     #[schema(value_type = Option<String>, example = "no_cover")]
     pub gap: Option<String>,
 }
@@ -192,7 +192,7 @@ pub struct BookDetails {
         ("limit" = Option<i64>, Query, description = "Items per page (max 200, default 50)"),
         ("sort" = Option<String>, Query, description = "Sort order: 'title' (default) or 'latest' (most recently added first)"),
         ("metadata_provider" = Option<String>, Query, description = "Filter by metadata provider: 'linked' (any provider), 'unlinked' (no provider), or a specific provider name"),
-        ("gap" = Option<String>, Query, description = "Filter by metadata gap: 'no_summary', 'no_isbn', 'no_cover', 'no_author', 'no_publish_date', 'no_language', or 'no_volume'"),
+        ("gap" = Option<String>, Query, description = "Filter by metadata gap: 'no_summary', 'no_isbn', 'no_cover', 'no_author', 'no_publish_date', 'no_language', 'no_volume', or 'incomplete' (any of them but the cover)"),
     ),
     responses(
         (status = 200, body = BooksPage),
@@ -257,6 +257,7 @@ pub async fn list_books(
         Some("no_publish_date") => "AND (b.publish_date IS NULL OR b.publish_date = '')".to_string(),
         Some("no_language") => "AND (b.language IS NULL OR b.language = '')".to_string(),
         Some("no_volume") => "AND b.volume IS NULL".to_string(),
+        Some("incomplete") => format!("AND {}", crate::metadata::gaps::BOOK_INCOMPLETE),
         _ => String::new(),
     };
     let q_cond = if query.q.is_some() {

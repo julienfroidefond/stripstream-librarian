@@ -38,7 +38,7 @@ Accessibles avec un token de scope `read` :
 Accessibles avec un token de scope `admin` :
 
 - CRUD bibliothèques et configuration
-- Édition des métadonnées (livres et séries)
+- Édition des métadonnées (livres et séries) et champs manquants par série (`GET /metadata/gaps/series?ids=...`)
 - Conversion CBR, renommage
 - Gestion des tâches (déclenchement, annulation, flux SSE)
 - Gestion des tokens API

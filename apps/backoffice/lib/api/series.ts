@@ -140,6 +140,8 @@ export async function fetchAllSeries(query: CatalogQuery = {}): Promise<SeriesPa
 
 export type GapSummaryDto = {
   series_total: number;
+  /** Absent from an API older than the `incomplete` filter. */
+  series_incomplete?: number;
   series_no_description: number;
   series_no_genre: number;
   series_no_authors: number;
@@ -149,6 +151,7 @@ export type GapSummaryDto = {
   series_no_min_age: number;
   series_no_community_score: number;
   books_total: number;
+  books_incomplete?: number;
   books_no_summary: number;
   books_no_isbn: number;
   books_no_cover: number;
@@ -157,6 +160,22 @@ export type GapSummaryDto = {
   books_no_language: number;
   books_no_volume: number;
 };
+
+/** What one series is missing, and the provider link that could fill it. */
+export type SeriesGapsDto = {
+  series_id: string;
+  /** `gap=` filter values (`no_description`, …). */
+  gaps: string[];
+  link_id: string | null;
+  link_provider: string | null;
+};
+
+export async function fetchSeriesGaps(seriesIds: readonly string[]): Promise<SeriesGapsDto[]> {
+  if (seriesIds.length === 0) return [];
+  return apiFetch<SeriesGapsDto[]>(`/metadata/gaps/series?ids=${seriesIds.join(",")}`, {
+    next: { revalidate: 15, tags: [cacheTags.metadataGaps()] },
+  });
+}
 
 export async function fetchGapSummary(libraryId?: string): Promise<GapSummaryDto> {
   const params = new URLSearchParams();

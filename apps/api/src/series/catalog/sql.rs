@@ -264,6 +264,7 @@ pub(super) fn build(request: &SeriesRequest) -> (String, Vec<Param>) {
         // No approved provider link carries a usable rating for this series.
         // Must mirror the `COMMUNITY_SCORE_LATERAL` predicate exactly.
         Some(Gap::CommunityScore) => "AND cs.community_score IS NULL".to_string(),
+        Some(Gap::Incomplete) => format!("AND {}", crate::metadata::gaps::SERIES_INCOMPLETE),
     };
 
     let author_cond = filters.author.as_ref().map_or_else(String::new, |author| {

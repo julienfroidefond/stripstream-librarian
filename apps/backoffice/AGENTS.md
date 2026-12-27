@@ -250,8 +250,8 @@ des listes en `useState` et n'appellent jamais `browserApi.readingLists` pour é
 ## Écritures des genres (Genre actions store)
 
 `lib/genres/actions.ts` est la seule porte d'écriture de l'atelier de genres
-([ADR 0035](../../docs/adr/0035-genres-write-store.md)) : renommer, supprimer, assigner un genre
-et appliquer un tag suggéré par l'IA. Le module est pur, sans React :
+([ADR 0035](../../docs/adr/0035-genres-write-store.md)) : renommer, supprimer, assigner un genre,
+le retirer d'une série et appliquer un tag suggéré par l'IA. Le module est pur, sans React :
 
 - le **sujet** d'une écriture est le nom du genre : deux genres différents partent en parallèle,
   deux écritures sur le même genre sont sérialisées, une écriture identique (ids de séries triés)
@@ -266,9 +266,16 @@ et appliquer un tag suggéré par l'IA. Le module est pur, sans React :
   le store ne relit jamais la page.
 
 `app/(app)/genres/useGenreActions.ts` expose `busy` / `run` / `runAll` à `GenresClient` via
-`useSyncExternalStore`. Le composant garde l'après-écriture : transition de sélection
-(`lib/genres/browse.ts`), relecture `/genres/browse` (ADR 0028) et toast de succès. Aucun appel
-`browserApi.genres.rename/remove/assign` direct, aucun booléen `busy` global.
+`useSyncExternalStore`. L'après-écriture est `reconcile` de `useGenreBrowse.ts` : changement de vue
+(`lib/genres/browse.ts`) et relecture `/genres/browse` (ADR 0028) en gardant les lignes visibles en
+place. Aucun appel `browserApi.genres.rename/remove/assign/unassign` direct, aucun booléen `busy` global.
+
+## Compléter les métadonnées
+
+`/metadata` ouvre sur `gap=incomplete` (champs remplissables à la main ; `fillable` dans
+`lib/metadata/gaps.ts`). Les PATCH série et livre remplacent **tous** les champs, verrous compris : une
+édition partielle relit la fiche juste avant d'écrire et passe par `seriesFillBody` / `bookFillBody`
+(`lib/metadata/fill.ts`), jamais par un corps construit depuis le DTO de liste.
 
 ## Passer le DTO, pas ses champs
 

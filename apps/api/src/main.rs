@@ -604,8 +604,13 @@ async fn main() -> anyhow::Result<()> {
             "/discovery/hidden",
             get(integrations::discovery::list_hidden),
         )
+        .route("/metadata/gaps/series", get(metadata::get_series_gaps))
         .route("/genres", get(genres::list_genres))
         .route("/genres/assign", axum::routing::post(genres::assign_genre))
+        .route(
+            "/genres/unassign",
+            axum::routing::post(genres::unassign_genre),
+        )
         .route("/genres/untagged-series", get(genres::untagged_series))
         .route("/genres/browse", get(genres::browse_genres))
         .route(

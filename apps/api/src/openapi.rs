@@ -216,6 +216,7 @@ pub struct ClientApiDoc;
         crate::metadata::handlers::delete_metadata_link,
         crate::metadata::handlers::patch_metadata_link,
         crate::metadata::gaps::get_gap_summary,
+        crate::metadata::gaps::get_series_gaps,
         crate::metadata::batch::start_batch,
         crate::metadata::batch::get_batch_report,
         crate::metadata::batch::get_batch_results,
@@ -297,6 +298,7 @@ pub struct ClientApiDoc;
         crate::genres::rename_genre,
         crate::genres::delete_genre,
         crate::genres::assign_genre,
+        crate::genres::unassign_genre,
         crate::genres::untagged_series,
         crate::genres::browse::browse_genres,
         // Reading lists
@@ -444,6 +446,7 @@ pub struct ClientApiDoc;
             crate::metadata::MissingBooksDto,
             crate::metadata::MissingBookItem,
             crate::metadata::GapSummary,
+            crate::metadata::SeriesGaps,
             crate::jobs::launcher::JobLaunchResponse,
             crate::jobs::launcher::JobLaunchStatus,
             crate::metadata::MetadataBatchRequest,

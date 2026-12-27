@@ -194,25 +194,24 @@ test.describe("listes catalogue — contrôles", () => {
     const series = await createMetadataSeries({ name: prefix });
 
     try {
-      await page.goto(`/metadata?tab=series&q=${encodeURIComponent(prefix)}`);
+      await page.goto(`/metadata?tab=series&gap=all&q=${encodeURIComponent(prefix)}`);
       await expect(page.locator("main h1")).toContainText("Metadata");
       await waitForHydration(page);
-      await expect(page.getByRole("cell", { name: series.name })).toBeVisible();
+      const row = page.getByRole("listitem").filter({ hasText: series.name });
+      await expect(row).toBeVisible();
 
       await page.getByLabel("Library").selectOption(library.id);
       await waitForParam(page, "library", library.id);
-      await expect(page.getByRole("cell", { name: series.name })).toBeVisible();
+      await expect(row).toBeVisible();
 
       await page.reload();
       await waitForHydration(page);
-      await page.locator('form button:has-text("Clear")').click();
+      await page.getByLabel("Library").selectOption("");
+      await waitForNoParam(page, "library");
       await expect(page).toHaveURL(/tab=series/);
-      await expect(page).not.toHaveURL(/library=/);
-      await expect(page.locator('form button:has-text("Clear")')).toHaveCount(0);
-      // Leave the server transition started by "Clear" finish before navigating.
-      await page.waitForTimeout(500);
+      await expect(row).toBeVisible();
 
-      await page.getByRole("link", { name: "Books", exact: true }).click();
+      await page.locator("main").getByRole("link", { name: /^Books/ }).click();
       await expect(page).toHaveURL(/tab=books/);
     } finally {
       await removeMetadataSeries(series);

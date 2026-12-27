@@ -1,34 +1,27 @@
 ---
 title: Gestion des genres
-description: Taguer, renommer et filtrer les séries par genre
+description: Taguer les séries, renommer ou supprimer un genre
 ---
 
 Les genres sont des tags libres attachés aux séries. Ils peuvent être issus des providers de métadonnées ou définis manuellement.
 
 ## Page Genres
 
-![Page de gestion des genres — bibliothèque de genres et espace d'attribution](/screenshots/genres-management.png)
+![Page Genres : liste des genres à gauche, séries sans genre et suggestions de l'IAG à droite](/screenshots/genres-management.png)
 
-La page **Genres** du backoffice centralise toute la gestion :
-
-- **Bibliothèque de genres** — chaque genre affiche une couverture représentative et son nombre de séries dans les bibliothèques sélectionnées. Cliquez dessus pour consulter les séries concernées.
-- **Renommage et suppression** — ces actions se trouvent dans la modale du genre. Le renommage s'applique à toutes les séries ; la suppression retire uniquement ce genre des séries. Chaque action est indépendante : traiter un genre ne bloque pas les autres, ni les suggestions IA.
-- **Espace d'attribution** — filtrez les séries par bibliothèque, genres inclus (une série doit les porter **tous**) ou exclus, ou affichez uniquement les séries sans genre. Les compteurs des genres ne dépendent que des bibliothèques sélectionnées. La liste est paginée : **Charger plus** affiche la suite, sans limite de 500 séries. Le filtre **Tous** rétablit toutes les séries du périmètre sélectionné. La recherche porte sur le nom de série, sans distinction de casse ni d'accents (par ex. `asterix` retrouve `Astérix`), et s'applique à l'ensemble du périmètre filtré — pas seulement aux séries affichées.
-- **Sélection et affichage** — choisissez plusieurs séries dans la vue cartes ou tableau, puis affectez-leur un genre existant en une opération.
+À gauche, **Sans genre** (vue par défaut), **Toutes les séries**, puis chaque genre avec son nombre de séries, du plus utilisé au moins utilisé. **Trouver un genre** réduit la liste. À droite, les séries de la vue choisie, à filtrer par nom (sans distinction de casse ni d'accents) ou par bibliothèque. La liste est paginée : **Charger plus** affiche la suite.
 
 ## Taguer des séries
 
-### Assignation en masse
+- **Une série** : **+ Genre** sur sa ligne ajoute un genre existant ou en crée un ; la croix d'un genre le retire de cette série seulement. Une série taguée reste en place jusqu'au prochain changement de vue, pour pouvoir lui donner plusieurs genres.
+- **Plusieurs séries** : cochez-les, puis ajoutez un genre depuis la barre en bas de l'écran.
+- **Un genre entier** : choisissez-le à gauche, puis **Renommer** (sur toutes les séries ; vers un nom existant, les deux genres fusionnent) ou **Supprimer** (le genre est retiré de toutes les séries).
 
-Depuis la page Genres, sélectionnez les séries à traiter — notamment via le filtre **Séries sans genre** — puis assignez-leur un genre en une opération.
-
-### Assignation individuelle
-
-Sur la page détail d'une série, les genres sont modifiables directement dans les métadonnées.
+Chaque action est indépendante : traiter un genre ne bloque pas les autres. Les genres se modifient aussi depuis la page de détail d'une série.
 
 ### Propositions par IAG
 
-Dans **Paramètres → IAG**, configurez l'endpoint OpenAI-compatible, la clé API, le modèle et le prompt (OpenRouter est préconfiguré). Le bouton **Charger les modèles** liste les modèles compatibles Chat Completions du provider, sans empêcher la saisie manuelle d'un identifiant. Sélectionnez les séries à analyser puis lancez les propositions. L'IAG choisit uniquement parmi les genres déjà existants ; aucun nouveau genre ne peut être créé par cette fonctionnalité. Il propose aussi un **âge minimum conseillé** par série (échelle 0, 6, 12, 16, 18 ; 0 = tout public). Les suggestions sont regroupées dans une zone de révision par série : rien n'est appliqué automatiquement avant validation. Vous pouvez affecter chaque tag ou âge individuellement, enregistrer toutes les suggestions d'une série avec **Enregistrer**, ou tout appliquer en une fois avec **Tout enregistrer** au-dessus de la zone. Si une partie d'un lot échoue, seuls les tags et âges acceptés disparaissent : les suggestions rejetées restent affichées pour être réessayées et une seule erreur est signalée. Appliquer un âge suggéré passe par `PUT /series/{series_id}/min-age` et respecte le plancher du tag `🔞 Mature` (16 ans minimum).
+Dans **Paramètres → IAG**, configurez l'endpoint OpenAI-compatible, la clé API, le modèle et le prompt (OpenRouter est préconfiguré). Le bouton **Charger les modèles** liste les modèles compatibles Chat Completions du provider, sans empêcher la saisie manuelle d'un identifiant. Sur la page Genres, **Suggérer par IA** analyse les 25 premières séries sans genre (relancez pour les suivantes) ou les séries cochées (25 au maximum). L'IAG choisit uniquement parmi les genres déjà existants ; aucun nouveau genre ne peut être créé par cette fonctionnalité. Il propose aussi un **âge minimum conseillé** par série (échelle 0, 6, 12, 16, 18 ; 0 = tout public). Les suggestions apparaissent en pointillés sur la ligne de chaque série : rien n'est appliqué avant validation. Acceptez-les une par une, ou toutes celles affichées avec **Accepter les N suggestions** ; **Ignorer** écarte celles d'une série. Si une partie d'un lot échoue, seuls les tags et âges acceptés disparaissent : les suggestions rejetées restent affichées pour être réessayées et une seule erreur est signalée. Appliquer un âge suggéré passe par `PUT /series/{series_id}/min-age` et respecte le plancher du tag `🔞 Mature` (16 ans minimum).
 
 Le prompt par défaut autorise les connaissances générales fiables pour les titres connus, même lorsque leurs métadonnées sont limitées. Les séries qui ne peuvent pas être identifiées avec confiance sont omises. Lors de la mise à jour, seul l’ancien prompt par défaut est remplacé ; les prompts personnalisés et les autres paramètres IAG sont conservés.
 
@@ -49,6 +42,7 @@ Les genres locaux sont la source de vérité : un rafraîchissement ne les écra
 | `PATCH` | `/genres/{name}` | Renomme un genre sur toutes les séries |
 | `DELETE` | `/genres/{name}` | Supprime un genre de toutes les séries |
 | `POST` | `/genres/assign` | Assigne un genre à une liste de séries (bulk) |
+| `POST` | `/genres/unassign` | Retire un genre d'une liste de séries (`{ "genre": "Drame", "series_ids": [...] }`), sans toucher aux autres |
 | `GET` | `/genres/browse` | Séries filtrées (genres ET, exclusions, bibliothèques, sans genre, nom) paginées + facettes |
 | `GET` | `/genres/untagged-series` | Séries sans aucun genre (max 500) |
 | `POST` | `/genres/ai-suggest` | Propose des tags et un âge minimum pour 1 à 25 séries sans modifier les données |
