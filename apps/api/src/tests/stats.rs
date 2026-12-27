@@ -1452,6 +1452,60 @@ async fn get_reading_overview_aggregates_status_and_series_progress(pool: PgPool
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_lists_every_volume_with_the_user_status(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1").await;
+    let alice = create_user(&pool, "alice").await;
+    let bob = create_user(&pool, "bob").await;
+
+    // Inserted out of order: the volumes must come back in reading order.
+    let v3 = create_simple_book(&pool, library, Some(series), "C", 30).await;
+    let v1 = create_simple_book(&pool, library, Some(series), "A", 10).await;
+    let v2 = create_simple_book(&pool, library, Some(series), "B", 20).await;
+    let orphan = create_simple_book(&pool, library, None, "Orphan", 5).await;
+    for (book, volume) in [(v1, 1), (v2, 2), (v3, 3)] {
+        sqlx::query("UPDATE books SET volume = $2 WHERE id = $1")
+            .bind(book)
+            .bind(volume)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    let now = Utc::now();
+    set_progress(&pool, v1, alice, "read", None, Some(now)).await;
+    set_progress(&pool, v2, alice, "reading", Some(7), Some(now)).await;
+    set_progress(&pool, orphan, alice, "read", None, Some(now)).await;
+    // Another reader's progress must not leak into Alice's volumes.
+    set_progress(&pool, v3, bob, "read", None, Some(now)).await;
+
+    let Json(resp) = get_reading_overview(State(state)).await.unwrap();
+    let a = resp.iter().find(|u| u.username == "alice").unwrap();
+
+    let volumes: Vec<_> = find_series(&a.series_progress, "S1")
+        .volumes
+        .iter()
+        .map(|v| (v.volume, v.status.as_str(), v.current_page, v.page_count))
+        .collect();
+    assert_eq!(
+        volumes,
+        vec![
+            (Some(1), "read", 0, 10),
+            (Some(2), "reading", 7, 20),
+            (Some(3), "unread", 0, 30),
+        ]
+    );
+    assert_eq!(a.currently_reading[0].volume, Some(2));
+    assert_eq!(a.currently_reading[0].volume_type, "regular");
+    assert!(a.recently_read.iter().any(|b| b.volume == Some(1)));
+
+    let unclassified = find_series(&a.series_progress, "Sans série");
+    assert_eq!(unclassified.books_read, 1);
+    assert!(unclassified.volumes.is_empty());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
 async fn get_reading_overview_includes_users_without_progress(pool: PgPool) {
     let state = test_state(pool.clone());
     let library = create_library(&pool, "main").await;

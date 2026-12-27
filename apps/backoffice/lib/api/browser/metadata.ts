@@ -1,10 +1,13 @@
 /** Browser-side metadata provider search, matching and link management. */
 
+import type { Locale } from "@/lib/i18n/types";
 import type {
+  BookMetadataSuggestion,
   ExternalMetadataLinkDto,
   MetadataProviderDto,
   MissingBooksDto,
   SeriesCandidateDto,
+  SeriesMetadataSuggestion,
   SyncReport,
 } from "../metadata";
 import { browserFetch, browserFetchVoid, withQuery } from "./transport";
@@ -46,6 +49,22 @@ export interface MetadataLinkUpdate {
 }
 
 export const metadataApi = {
+  /** Values for the empty fields of 1 to 10 series. Nothing is saved. */
+  aiSuggestSeries(ids: readonly string[], language: Locale): Promise<{ suggestions: SeriesMetadataSuggestion[] }> {
+    return browserFetch<{ suggestions: SeriesMetadataSuggestion[] }>("/api/metadata/ai-suggest/series", {
+      method: "POST",
+      body: { ids, language },
+    });
+  },
+
+  /** Same for books. */
+  aiSuggestBooks(ids: readonly string[], language: Locale): Promise<{ suggestions: BookMetadataSuggestion[] }> {
+    return browserFetch<{ suggestions: BookMetadataSuggestion[] }>("/api/metadata/ai-suggest/books", {
+      method: "POST",
+      body: { ids, language },
+    });
+  },
+
   providers(): Promise<MetadataProviderDto[]> {
     return browserFetch<MetadataProviderDto[]>("/api/metadata/providers");
   },

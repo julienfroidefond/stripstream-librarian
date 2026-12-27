@@ -22,7 +22,7 @@ test.describe("shell — navigation", () => {
     await expect(dataMenu.getByRole("menuitem", { name: "Genres" })).toBeVisible();
     await dataMenu.getByRole("menuitem", { name: "Genres" }).click();
     await expect(page).toHaveURL(/\/genres$/);
-    await expect(page.locator("main h1")).toContainText("Genre management");
+    await expect(page.locator("main h1")).toHaveText("Genres");
   });
 
   test("les liens directs mènent aux pages de premier niveau", async ({ page }) => {

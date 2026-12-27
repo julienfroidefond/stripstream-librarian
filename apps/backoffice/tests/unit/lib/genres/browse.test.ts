@@ -1,16 +1,20 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { GenreFacet, SeriesDto } from "@/lib/api";
 import { genresApi, genreBrowsePath } from "@/lib/api/browser/genres";
 import {
-  ALL_SERIES,
+  ALL_VIEW,
   GENRES_PAGE_SIZE,
-  UNTAGGED_SERIES,
+  UNTAGGED_VIEW,
+  applyWrites,
   browseQuery,
-  isAllSeries,
-  removeGenreFromSelection,
-  renameGenreInSelection,
-  toggleGenre,
+  genreList,
+  genreOptions,
+  mergeFreshPage,
+  sameView,
+  viewAfterWrite,
+  type GenreView,
 } from "@/lib/genres/browse";
 
 import { exportedMethods, resolveProxyRoute } from "../../helpers/proxyRoutes";
@@ -65,55 +69,127 @@ describe("genresApi.browse", () => {
   });
 });
 
+const drama: GenreView = { kind: "genre", name: "Drame" };
+
+function series(id: string, genres: string[] = [], extra: Partial<SeriesDto> = {}): SeriesDto {
+  return { series_id: id, name: id, genres, min_age: null, ...extra } as SeriesDto;
+}
+
 describe("browseQuery", () => {
-  it("sends only untagged for the untagged view", () => {
-    expect(browseQuery({ untagged: true, genres: ["A"], exclude: ["B"] }, ["l1"], " x ")).toEqual({
-      untagged: true,
+  it("sends one filter per view", () => {
+    const base = { libraryIds: [], q: undefined, page: 1, limit: GENRES_PAGE_SIZE };
+    expect(browseQuery(UNTAGGED_VIEW, "", "")).toEqual({ ...base, untagged: true });
+    expect(browseQuery(ALL_VIEW, "", " ")).toEqual(base);
+    expect(browseQuery(drama, "l1", " x ", 3)).toEqual({
+      genres: ["Drame"],
       libraryIds: ["l1"],
       q: "x",
-      page: 1,
-      limit: GENRES_PAGE_SIZE,
-    });
-  });
-
-  it("sends genres and exclusions otherwise", () => {
-    expect(browseQuery({ untagged: false, genres: ["A"], exclude: ["B"] }, [], "", 3)).toEqual({
-      genres: ["A"],
-      exclude: ["B"],
-      libraryIds: [],
-      q: undefined,
       page: 3,
       limit: GENRES_PAGE_SIZE,
     });
   });
 });
 
-describe("selection transitions", () => {
-  it("leaves the untagged view when a genre is toggled", () => {
-    expect(toggleGenre(UNTAGGED_SERIES, "A", "include")).toEqual({ untagged: false, genres: ["A"], exclude: [] });
-    expect(toggleGenre(UNTAGGED_SERIES, "A", "exclude")).toEqual({ untagged: false, genres: [], exclude: ["A"] });
+describe("views", () => {
+  it("compares views by kind and genre", () => {
+    expect(sameView(drama, { kind: "genre", name: "Drame" })).toBe(true);
+    expect(sameView(drama, { kind: "genre", name: "Humour" })).toBe(false);
+    expect(sameView(ALL_VIEW, UNTAGGED_VIEW)).toBe(false);
   });
 
-  it("toggles and moves a genre between include and exclude", () => {
-    const included = toggleGenre(ALL_SERIES, "A", "include");
-    expect(toggleGenre(included, "A", "include")).toEqual(ALL_SERIES);
-    expect(toggleGenre(included, "A", "exclude")).toEqual({ untagged: false, genres: [], exclude: ["A"] });
-  });
-
-  it("follows a rename without duplicating", () => {
-    expect(renameGenreInSelection({ untagged: false, genres: ["A", "B"], exclude: ["A"] }, "A", "B")).toEqual({
-      untagged: false,
-      genres: ["B"],
-      exclude: ["B"],
+  it("follows a rename and leaves a deleted genre", () => {
+    expect(viewAfterWrite(drama, { type: "rename", from: "Drame", to: "Tragédie" })).toEqual({
+      kind: "genre",
+      name: "Tragédie",
     });
+    expect(viewAfterWrite(drama, { type: "delete", name: "Drame" })).toEqual(ALL_VIEW);
   });
 
-  it("drops a deleted genre", () => {
-    expect(removeGenreFromSelection({ untagged: false, genres: ["A", "B"], exclude: ["A"] }, "A")).toEqual({
-      untagged: false,
-      genres: ["B"],
-      exclude: [],
-    });
-    expect(isAllSeries(removeGenreFromSelection({ untagged: false, genres: ["A"], exclude: [] }, "A"))).toBe(true);
+  it("stays put for a write on another genre or from another view", () => {
+    expect(viewAfterWrite(drama, { type: "delete", name: "Humour" })).toBe(drama);
+    expect(viewAfterWrite(UNTAGGED_VIEW, { type: "delete", name: "Drame" })).toBe(UNTAGGED_VIEW);
+  });
+});
+
+describe("applyWrites", () => {
+  const items = [series("a", ["Drame"]), series("b")];
+  const genresAfter = (write: Parameters<typeof applyWrites>[1][number]) =>
+    applyWrites(items, [write]).map((item) => item.genres);
+
+  it("adds a genre to the targeted series only, without duplicating it", () => {
+    expect(genresAfter({ type: "assign", genre: "Drame", seriesIds: ["a", "b"] })).toEqual([["Drame"], ["Drame"]]);
+    expect(genresAfter({ type: "applySuggestion", genre: "SF", seriesId: "b" })).toEqual([["Drame"], ["SF"]]);
+  });
+
+  it("removes a genre from one series, or from all of them", () => {
+    expect(genresAfter({ type: "unassign", genre: "Drame", seriesId: "b" })).toEqual([["Drame"], []]);
+    expect(genresAfter({ type: "unassign", genre: "Drame", seriesId: "a" })).toEqual([[], []]);
+    expect(genresAfter({ type: "delete", name: "Drame" })).toEqual([[], []]);
+  });
+
+  it("merges a genre renamed to one the series already has", () => {
+    expect(
+      applyWrites([series("a", ["Drame", "SF"])], [{ type: "rename", from: "Drame", to: "SF" }])[0].genres,
+    ).toEqual(["SF"]);
+  });
+
+  it("applies several writes in order, the age included", () => {
+    const [, b] = applyWrites(items, [
+      { type: "applySuggestion", genre: "SF", seriesId: "b" },
+      { type: "applyAgeSuggestion", seriesId: "b", minAge: 12 },
+    ]);
+    expect(b).toMatchObject({ genres: ["SF"], min_age: 12 });
+  });
+});
+
+describe("mergeFreshPage", () => {
+  it("keeps visible rows in place, refreshes them and appends the new ones", () => {
+    const tagged = series("a", ["Drame"]);
+    const merged = mergeFreshPage(
+      [tagged, series("b")],
+      [series("c"), series("b", [], { book_count: 4 })],
+    );
+    expect(merged.map((item) => item.series_id)).toEqual(["a", "b", "c"]);
+    expect(merged[0]).toBe(tagged);
+    expect(merged[1].book_count).toBe(4);
+  });
+});
+
+describe("genreList", () => {
+  const facets = [
+    { name: "Drame", series_count: 1 },
+    { name: "Épopée", series_count: 4 },
+    { name: "Action", series_count: 1 },
+  ] as GenreFacet[];
+
+  it("puts the most used first, then sorts by name", () => {
+    expect(genreList(facets, "").map((genre) => genre.name)).toEqual(["Épopée", "Action", "Drame"]);
+  });
+
+  it("filters without accents nor case", () => {
+    expect(genreList(facets, "epo").map((genre) => genre.name)).toEqual(["Épopée"]);
+  });
+});
+
+describe("genreOptions", () => {
+  const genres = ["Fantastique", "Science-fiction", "Science"];
+
+  it("offers existing genres before creating one", () => {
+    expect(genreOptions(genres, "fant")).toEqual([
+      { name: "Fantastique", isNew: false },
+      { name: "fant", isNew: true },
+    ]);
+  });
+
+  it("puts the exact match first and does not offer to create it again", () => {
+    expect(genreOptions(genres, "science").map((option) => option.name)).toEqual(["Science", "Science-fiction"]);
+  });
+
+  it("leaves out genres already set, and never recreates them", () => {
+    expect(genreOptions(genres, "fantastique", ["Fantastique"])).toEqual([]);
+  });
+
+  it("lists genres before anything is typed", () => {
+    expect(genreOptions(genres, " ").map((option) => option.name)).toEqual(genres);
   });
 });

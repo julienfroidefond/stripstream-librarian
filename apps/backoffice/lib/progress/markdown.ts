@@ -2,6 +2,7 @@
 
 import type { UserReadingOverviewDto, UserReadingOverviewSeriesDto } from "../api/users";
 import type { Locale } from "../i18n/types";
+import { pagePercent } from "./overview";
 
 export type SeriesSort = "recent" | "rating";
 
@@ -58,10 +59,6 @@ const LABELS: Record<Locale, MarkdownLabels> = {
 
 function inline(value: string): string {
   return value.replace(/\s+/g, " ").trim();
-}
-
-function pagePercent(currentPage: number, pageCount: number): number {
-  return pageCount > 0 ? Math.round((currentPage / pageCount) * 100) : 0;
 }
 
 /** Plain Markdown digest for external agents: tastes (rated series) and current reads. */

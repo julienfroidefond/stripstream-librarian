@@ -18,6 +18,8 @@ interface TagInputProps {
   onRemove: (index: number) => void;
   removeLabel: (value: string) => string;
   placeholder: string;
+  /** Accessible name of the text field, when no `<label>` points to it. */
+  inputLabel?: string;
   disabled?: boolean;
   variant?: keyof typeof pillClasses;
   inputRef?: (el: HTMLInputElement | null) => void;
@@ -36,6 +38,7 @@ export function TagInput({
   onRemove,
   removeLabel,
   placeholder,
+  inputLabel,
   disabled,
   variant = "primary",
   inputRef,
@@ -54,6 +57,7 @@ export function TagInput({
       onFocus={onFocus}
       disabled={disabled}
       placeholder={placeholder}
+      aria-label={inputLabel}
       autoComplete={autoComplete}
       className={`${inputClass} ${suggestions ? "w-full" : "flex-1"}`}
     />

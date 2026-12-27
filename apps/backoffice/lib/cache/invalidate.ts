@@ -18,6 +18,7 @@ export type DomainWrite =
   | { type: "book.deleted"; bookId: string; seriesId?: string | null }
   | { type: "readingProgress.changed"; bookId?: string; seriesId?: string | null }
   | { type: "genres.changed"; seriesIds?: string[] }
+  | { type: "ages.changed"; seriesIds?: string[] }
   | { type: "library.created" }
   | { type: "library.deleted"; libraryId: string }
   | { type: "library.updated"; libraryId: string }
@@ -57,7 +58,10 @@ function seriesTags(...ids: Array<string | null | undefined>): string[] {
 export function invalidationPlan(write: DomainWrite): InvalidationPlan {
   switch (write.type) {
     case "series.updated":
-      return { tags: seriesTags(write.seriesId), paths: seriesPaths(write.seriesId) };
+      return {
+        tags: [...seriesTags(write.seriesId), cacheTags.metadataGaps()],
+        paths: seriesPaths(write.seriesId),
+      };
     case "series.deleted":
       return {
         tags: [
@@ -97,7 +101,7 @@ export function invalidationPlan(write: DomainWrite): InvalidationPlan {
       };
     case "book.updated":
       return {
-        tags: [cacheTags.books(), ...seriesTags(write.seriesId)],
+        tags: [cacheTags.books(), ...seriesTags(write.seriesId), cacheTags.metadataGaps()],
         paths: [page("/books"), page(`/books/${write.bookId}`), ...seriesPaths(write.seriesId)],
       };
     case "book.deleted":
@@ -120,6 +124,11 @@ export function invalidationPlan(write: DomainWrite): InvalidationPlan {
       return {
         tags: [...seriesTags(...(write.seriesIds ?? [])), cacheTags.metadataGaps()],
         paths: [page("/genres"), page("/series")],
+      };
+    case "ages.changed":
+      return {
+        tags: [...seriesTags(...(write.seriesIds ?? [])), cacheTags.metadataGaps()],
+        paths: [page("/ages"), page("/series")],
       };
     case "library.created":
       return { tags: [cacheTags.libraries()], paths: [page("/libraries")] };

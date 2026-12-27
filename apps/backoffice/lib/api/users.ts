@@ -67,21 +67,34 @@ export async function setUserAgeRestriction(userId: string, ageLimit: number | n
   });
 }
 
+type VolumeType = "regular" | "hs" | "oneshot" | "integral";
+
 export type UserReadingOverviewItemDto = {
   book_id: string;
   title: string;
   series: string | null;
   series_id: string | null;
+  volume: number | null;
+  volume_type: VolumeType;
   current_page: number;
   page_count: number;
   last_read_at: string | null;
+};
+
+/** Reading state of one volume, listed for every series of the overview. */
+export type UserReadingOverviewVolumeDto = {
+  volume: number | null;
+  volume_type: VolumeType;
+  status: ReadingStatus;
+  current_page: number;
+  page_count: number;
 };
 
 export type UserReadingOverviewSeriesBookDto = {
   book_id: string;
   title: string;
   volume: number | null;
-  volume_type: "regular" | "hs" | "oneshot" | "integral";
+  volume_type: VolumeType;
   status: ReadingStatus;
   current_page: number;
   page_count: number;
@@ -98,6 +111,8 @@ export type UserReadingOverviewSeriesDto = {
   books_unread: number;
   last_read_at: string | null;
   user_rating: number | null;
+  /** Reading order; empty for the bucket of books without a series. */
+  volumes: UserReadingOverviewVolumeDto[];
 };
 
 export type UserReadingOverviewDto = {
@@ -113,7 +128,12 @@ export type UserReadingOverviewDto = {
 };
 
 export async function getReadingOverview(): Promise<UserReadingOverviewDto[]> {
-  return apiFetch<UserReadingOverviewDto[]>("/admin/reading-overview");
+  const overview = await apiFetch<UserReadingOverviewDto[]>("/admin/reading-overview");
+  // The API and the backoffice are deployed separately: an older API omits `volumes`.
+  return overview.map((user) => ({
+    ...user,
+    series_progress: user.series_progress.map((series) => ({ ...series, volumes: series.volumes ?? [] })),
+  }));
 }
 
 /** Books of one series with a user's reading status; omit `seriesId` for books without a series. */

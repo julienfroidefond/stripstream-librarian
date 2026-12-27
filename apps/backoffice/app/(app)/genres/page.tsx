@@ -23,16 +23,9 @@ export default async function GenresPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-          <svg className="w-8 h-8 text-highlight" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5a1.99 1.99 0 011.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-          </svg>
-          {t("genres.title")}
-        </h1>
-      </div>
+    <>
+      <h1 className="mb-6 text-3xl font-bold text-foreground">{t("genres.title")}</h1>
       <GenresClient initialBrowse={initialBrowse} libraries={libraries} />
-    </div>
+    </>
   );
 }

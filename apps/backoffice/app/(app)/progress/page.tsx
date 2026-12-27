@@ -8,17 +8,19 @@ export const dynamic = "force-dynamic";
 export default async function ProgressPage() {
   const { t } = await getServerTranslations();
   const overview = await getReadingOverview();
+  // UTC, like the dates returned by the API.
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <>
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+    <ReadingOverview
+      initialData={overview}
+      today={today}
+      heading={
+        <h1 className="flex items-center gap-3 text-3xl font-bold text-foreground">
           <Icon name="chart" size="xl" className="text-success" />
           {t("nav.progress")}
         </h1>
-      </div>
-
-      <ReadingOverview initialData={overview} />
-    </>
+      }
+    />
   );
 }

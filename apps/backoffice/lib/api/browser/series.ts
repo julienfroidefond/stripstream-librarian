@@ -7,6 +7,7 @@ import type {
 import type {
   OrphanDeleteResultDto,
   OrphanSeriesPageDto,
+  SeriesMetadataDto,
   SeriesPageDto,
 } from "../series";
 import { browserFetch, browserFetchVoid, withQuery } from "./transport";
@@ -121,6 +122,11 @@ export const seriesApi = {
       method: "PATCH",
       body,
     });
+  },
+
+  /** Series-level metadata; read it before a `PATCH`, which replaces every field. */
+  metadata(seriesId: string): Promise<SeriesMetadataDto> {
+    return browserFetch<SeriesMetadataDto>(`/api/series/${encodeURIComponent(seriesId)}/metadata`);
   },
 
   updateMinAge(

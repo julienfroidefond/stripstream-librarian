@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReadingOverview } from "@/app/components/ReadingOverview";
 import type { UserReadingOverviewDto } from "@/lib/api";
 
+const TODAY = "2024-01-10";
 const fetchMock = vi.fn();
 
 beforeEach(() => {
@@ -29,6 +30,8 @@ const overview: UserReadingOverviewDto[] = [
         title: "Book1",
         series: "Series1",
         series_id: "s1",
+        volume: null,
+        volume_type: "regular",
         current_page: 5,
         page_count: 10,
         last_read_at: "2024-01-01",
@@ -38,6 +41,8 @@ const overview: UserReadingOverviewDto[] = [
         title: "Book2",
         series: null,
         series_id: null,
+        volume: null,
+        volume_type: "regular",
         current_page: 0,
         page_count: 0,
         last_read_at: null,
@@ -54,6 +59,11 @@ const overview: UserReadingOverviewDto[] = [
         books_unread: 0,
         last_read_at: "2024-01-02",
         user_rating: 8,
+        volumes: [
+          { volume: 1, volume_type: "regular", status: "read", current_page: 0, page_count: 20 },
+          { volume: 2, volume_type: "regular", status: "read", current_page: 0, page_count: 20 },
+          { volume: 3, volume_type: "regular", status: "reading", current_page: 10, page_count: 20 },
+        ],
       },
       {
         series_id: null,
@@ -65,6 +75,7 @@ const overview: UserReadingOverviewDto[] = [
         books_unread: 0,
         last_read_at: null,
         user_rating: null,
+        volumes: [],
       },
     ],
     recently_read: [
@@ -73,6 +84,8 @@ const overview: UserReadingOverviewDto[] = [
         title: "R1",
         series: "S",
         series_id: "s1",
+        volume: null,
+        volume_type: "regular",
         current_page: 0,
         page_count: 100,
         last_read_at: "2024-01-03",
@@ -82,6 +95,8 @@ const overview: UserReadingOverviewDto[] = [
         title: "R2",
         series: null,
         series_id: null,
+        volume: null,
+        volume_type: "regular",
         current_page: 0,
         page_count: 0,
         last_read_at: null,
@@ -112,19 +127,27 @@ function mockSeriesBooks(payload: unknown = serieBooks) {
   fetchMock.mockResolvedValue({ ok: true, json: async () => payload });
 }
 
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const chooseInMenu = (item: string) => {
+  press("settings.readingOverview.more");
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+};
+const showAllSeries = () => press(/filterAll/);
+
 describe("ReadingOverview", () => {
   it("renders the selected user's overview and expands series volumes", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Alice/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Book1")).toBeInTheDocument();
+    // Current reads: series name, or the title of a book without a series.
+    expect(screen.getByText("Series1")).toBeInTheDocument();
     expect(screen.getByText("Book2")).toBeInTheDocument();
     expect(screen.getByText("Serie1")).toBeInTheDocument();
+    showAllSeries();
     expect(screen.getByText("Unclassified")).toBeInTheDocument();
-    expect(screen.getByText("R1")).toBeInTheDocument();
     expect(screen.queryByText("Chargement…")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -159,31 +182,27 @@ describe("ReadingOverview", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /Bob/ }));
     expect(await screen.findByText("settings.readingOverview.noSeries")).toBeInTheDocument();
-    expect(screen.queryByText("Book1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Series1")).not.toBeInTheDocument();
   });
 
   it("switches the series statuses between list and grid views", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
 
     expect(screen.getByTestId("series-list")).toBeInTheDocument();
     expect(screen.queryByTestId("series-grid")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.viewGrid" }));
+    chooseInMenu("settings.readingOverview.viewGrid");
     expect(screen.getByTestId("series-grid")).toBeInTheDocument();
     expect(screen.queryByTestId("series-list")).not.toBeInTheDocument();
     expect(screen.getByText("Serie1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "settings.readingOverview.viewGrid" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     expect(window.localStorage.getItem("stripstream:reading-overview:series-view")).toBe("grid");
 
     // Cards stay expandable to reveal the series volumes.
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("V1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.viewList" }));
+    chooseInMenu("settings.readingOverview.viewList");
     expect(screen.getByTestId("series-list")).toBeInTheDocument();
     expect(screen.queryByTestId("series-grid")).not.toBeInTheDocument();
     expect(window.localStorage.getItem("stripstream:reading-overview:series-view")).toBe("list");
@@ -191,7 +210,7 @@ describe("ReadingOverview", () => {
 
   it("restores the persisted series view from localStorage", async () => {
     window.localStorage.setItem("stripstream:reading-overview:series-view", "grid");
-    render(<ReadingOverview initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
 
     expect(await screen.findByTestId("series-grid")).toBeInTheDocument();
     expect(screen.queryByTestId("series-list")).not.toBeInTheDocument();
@@ -200,7 +219,7 @@ describe("ReadingOverview", () => {
   it("hydrates the server-rendered list then applies the persisted grid view", async () => {
     window.localStorage.setItem("stripstream:reading-overview:series-view", "grid");
 
-    const html = renderToString(<ReadingOverview initialData={overview} />);
+    const html = renderToString(<ReadingOverview today={TODAY} initialData={overview} />);
     expect(html).toContain('data-testid="series-list"');
     expect(html).not.toContain('data-testid="series-grid"');
 
@@ -216,7 +235,7 @@ describe("ReadingOverview", () => {
 
     try {
       await act(async () => {
-        root = hydrateRoot(container, <ReadingOverview initialData={overview} />);
+        root = hydrateRoot(container, <ReadingOverview today={TODAY} initialData={overview} />);
       });
 
       await waitFor(() => {
@@ -234,7 +253,7 @@ describe("ReadingOverview", () => {
   });
 
   it("collapses long series lists behind a show-all toggle", async () => {
-    const series = Array.from({ length: 10 }, (_, i) => ({
+    const series = Array.from({ length: 14 }, (_, i) => ({
       series_id: `s${i}`,
       series_name: `Series ${i}`,
       books_total: 1,
@@ -244,51 +263,51 @@ describe("ReadingOverview", () => {
       last_read_at: null,
       first_book_id: null,
       user_rating: null,
+      volumes: [],
     }));
     render(
-      <ReadingOverview initialData={[{ ...overview[1], series_progress: series }]} />,
+      <ReadingOverview today={TODAY} initialData={[{ ...overview[1], series_progress: series }]} />,
     );
 
-    expect(screen.getByText("Series 7")).toBeInTheDocument();
-    expect(screen.queryByText("Series 8")).not.toBeInTheDocument();
+    expect(screen.getByText("Series 11")).toBeInTheDocument();
+    expect(screen.queryByText("Series 12")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/settings\.readingOverview\.showAll/));
-    expect(screen.getByText("Series 9")).toBeInTheDocument();
+    expect(screen.getByText("Series 13")).toBeInTheDocument();
     fireEvent.click(screen.getByText("settings.readingOverview.showLess"));
-    expect(screen.queryByText("Series 9")).not.toBeInTheDocument();
+    expect(screen.queryByText("Series 13")).not.toBeInTheDocument();
   });
 
   it("dims unread volumes and keeps read/reading markers", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
 
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("V3")).toBeInTheDocument();
 
     expect(screen.getByText("V3").closest("a")?.querySelector(".opacity-45")).not.toBeNull();
     expect(screen.getByText("V1").closest("a")?.querySelector(".opacity-45")).toBeNull();
-    expect(screen.getAllByText("V2")[0].closest("a")?.textContent).toContain("10/20");
+    expect(screen.getByText("V2").closest("a")?.textContent).toContain("10/20");
   });
 
   it("applies the shared reveal and stagger animations", () => {
-    const { container } = render(<ReadingOverview initialData={overview} />);
+    const { container } = render(<ReadingOverview today={TODAY} initialData={overview} />);
 
-    expect(container.querySelectorAll("[data-reveal]")).toHaveLength(4);
-    expect(container.querySelector(".stagger-children")).not.toBeNull();
+    expect(container.querySelectorAll("[data-reveal]")).toHaveLength(2);
     expect(container.querySelector(".stagger-deal")).not.toBeNull();
   });
 
   it("shows an error when series books fail to load", async () => {
     fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
-    render(<ReadingOverview initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
 
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("settings.readingOverview.loadError")).toBeInTheDocument();
   });
 
   it("shows an empty state when there is no activity", () => {
-    render(<ReadingOverview initialData={[]} />);
+    render(<ReadingOverview today={TODAY} initialData={[]} />);
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
   });
 
@@ -298,11 +317,12 @@ describe("ReadingOverview", () => {
       { ...overview[0].series_progress[0], series_id: "s2", series_name: "Unrated", user_rating: null },
       { ...overview[0].series_progress[0], series_id: "s3", series_name: "High", user_rating: 9 },
     ];
-    render(<ReadingOverview initialData={[{ ...overview[0], series_progress: series }]} />);
+    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} />);
+    showAllSeries();
 
-    expect(screen.getByText("★ 9/10")).toBeInTheDocument();
-    expect(screen.getByText("★ 4/10")).toBeInTheDocument();
-    expect(screen.queryByText("★ 0/10")).not.toBeInTheDocument();
+    expect(screen.getByTitle("settings.readingOverview.myRating: 9/10")).toBeInTheDocument();
+    expect(screen.getByTitle("settings.readingOverview.myRating: 4/10")).toBeInTheDocument();
+    expect(screen.getAllByTitle(/myRating/)).toHaveLength(2);
 
     const list = screen.getByTestId("series-list");
     const names = () => Array.from(list.querySelectorAll("li")).map((li) => li.textContent ?? "");
@@ -330,9 +350,9 @@ describe("ReadingOverview", () => {
       });
 
     try {
-      render(<ReadingOverview initialData={overview} />);
+      render(<ReadingOverview today={TODAY} initialData={overview} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.exportMarkdown" }));
+      chooseInMenu("settings.readingOverview.exportMarkdown");
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(downloadedName).toBe("stripstream-alice.md");
@@ -349,5 +369,87 @@ describe("ReadingOverview", () => {
       delete (URL as { createObjectURL?: unknown }).createObjectURL;
       delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
     }
+  });
+
+  it("filters the series by state and by an accent-insensitive search", () => {
+    const base = overview[0].series_progress[0];
+    const series = [
+      { ...base, series_id: "s1", series_name: "Élan", books_read: 1, books_total: 3 },
+      { ...base, series_id: "s2", series_name: "Finished", books_read: 3, books_reading: 0, volumes: [] },
+    ];
+    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} />);
+
+    expect(screen.getByText("Élan")).toBeInTheDocument();
+    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
+
+    press(/filterDone/);
+    expect(screen.queryByText("Élan")).not.toBeInTheDocument();
+    expect(screen.getByText("Finished")).toBeInTheDocument();
+
+    showAllSeries();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "elan" } });
+    expect(screen.getByText("Élan")).toBeInTheDocument();
+    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText("settings.readingOverview.noMatch")).toBeInTheDocument();
+  });
+
+  it("draws one segment per volume and falls back to a single bar for long series", () => {
+    const base = overview[0].series_progress[0];
+    const long = Array.from({ length: 31 }, (_, i) => ({ ...base.volumes[0], volume: i + 1 }));
+    const { container } = render(
+      <ReadingOverview
+        today={TODAY}
+        initialData={[
+          {
+            ...overview[0],
+            series_progress: [
+              { ...base, books_read: 2, books_total: 3 },
+              { ...base, series_id: "s2", series_name: "Long", books_read: 31, books_total: 32, volumes: long },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const statuses = Array.from(container.querySelectorAll("[data-status]")).map((el) => el.getAttribute("data-status"));
+    expect(statuses).toEqual(["read", "read", "reading"]);
+    expect(screen.getAllByRole("img", { name: /volumesRead/ })).toHaveLength(2);
+  });
+
+  it("moves the finished books to the history panel", () => {
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    expect(screen.queryByText("R2")).not.toBeInTheDocument();
+
+    press("settings.readingOverview.history");
+    expect(screen.getByText("settings.readingOverview.undated")).toBeInTheDocument();
+    expect(screen.getByText("R2")).toBeInTheDocument();
+    expect(screen.getByTitle("R1")).toHaveAttribute("href", "/books/b9");
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("series-list")).not.toBeInTheDocument();
+  });
+
+  it("limits a long expanded series to the current volumes until asked for all", async () => {
+    mockSeriesBooks(
+      Array.from({ length: 40 }, (_, i) => ({
+        ...serieBooks[0],
+        book_id: `v${i + 1}`,
+        title: `Vol ${i + 1}`,
+        volume: i + 1,
+        status: i < 20 ? "read" : "unread",
+      })),
+    );
+    render(<ReadingOverview today={TODAY} initialData={overview} />);
+
+    fireEvent.click(screen.getByText("Serie1"));
+    expect(await screen.findByText("Vol 21")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Vol /)).toHaveLength(8);
+
+    press(/showAllVolumes/);
+    expect(screen.getAllByText(/^Vol /)).toHaveLength(40);
+    press("settings.readingOverview.showLess");
+    expect(screen.getAllByText(/^Vol /)).toHaveLength(8);
   });
 });

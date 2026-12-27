@@ -64,6 +64,14 @@ export const genresApi = {
     });
   },
 
+  /** Remove one genre from the given series only. */
+  unassign(genre: string, seriesIds: string[]): Promise<void> {
+    return browserFetchVoid("/api/genres/unassign", {
+      method: "POST",
+      body: { genre, series_ids: seriesIds },
+    });
+  },
+
   aiSuggest(seriesIds: string[]): Promise<{ suggestions: GenreSuggestion[] }> {
     return browserFetch<{ suggestions: GenreSuggestion[] }>("/api/genres/ai-suggest", {
       method: "POST",

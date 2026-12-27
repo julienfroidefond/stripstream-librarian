@@ -42,6 +42,7 @@ export function useGenreActions(): GenreActions {
         rename: browserApi.genres.rename,
         remove: browserApi.genres.remove,
         assign: browserApi.genres.assign,
+        unassign: browserApi.genres.unassign,
         setMinAge: browserApi.series.updateMinAge,
       },
       onError(error, write) {

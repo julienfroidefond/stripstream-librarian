@@ -6,6 +6,7 @@ import { browserApi, type AiModelOption } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/errors";
 import { useTranslation } from "@/lib/i18n/context";
 import {
+  DEFAULT_AI_AGE_PROMPT,
   DEFAULT_AI_LISTS_PROMPT,
   DEFAULT_AI_PROMPT,
   type AiTaggingSettings,
@@ -28,6 +29,7 @@ export function AiTaggingCard() {
   };
 
   const restoreDefaultPrompt = () => save({ prompt: DEFAULT_AI_PROMPT });
+  const restoreDefaultAgePrompt = () => save({ age_prompt: DEFAULT_AI_AGE_PROMPT });
   const restoreDefaultListsPrompt = () => save({ reading_list_prompt: DEFAULT_AI_LISTS_PROMPT });
 
   const loadModels = async () => {
@@ -178,6 +180,28 @@ export function AiTaggingCard() {
           </div>
         </SettingsCard>
       </div>
+
+      <SettingsCard icon="document" title={t("settings.aiAgePromptTitle")} description={t("settings.aiAgePromptHelp")}>
+        <textarea
+          id="ai-age-prompt"
+          value={value.age_prompt}
+          onChange={e => section.patch({ age_prompt: e.target.value })}
+          onBlur={() => void section.save()}
+          aria-label={t("settings.aiAgePromptTitle")}
+          rows={12}
+          className="w-full px-3.5 py-3 font-mono text-sm leading-6 text-foreground"
+        />
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={restoreDefaultAgePrompt}
+            disabled={value.age_prompt === DEFAULT_AI_AGE_PROMPT}
+            className="text-xs font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t("settings.aiRestoreDefaultAgePrompt")}
+          </button>
+        </div>
+      </SettingsCard>
 
       <SettingsCard icon="document" title={t("settings.aiReadingListsTitle")} description={t("settings.aiReadingListsHelp")}>
         <textarea

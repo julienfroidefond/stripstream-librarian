@@ -17,6 +17,7 @@ export type NavHref =
   | "/tokens"
   | "/settings"
   | "/downloads"
+  | "/ages"
   | "/genres"
   | "/reading-lists"
   | "/metadata"

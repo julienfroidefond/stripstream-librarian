@@ -16,6 +16,7 @@ const ROUTES: Array<{ path: string; name: string }> = [
   { path: "/progress", name: "progress" },
   { path: "/authors", name: "authors" },
   { path: "/genres", name: "genres" },
+  { path: "/ages", name: "ages" },
   { path: "/metadata", name: "metadata" },
   { path: "/reading-lists", name: "reading-lists" },
   { path: "/libraries", name: "libraries" },

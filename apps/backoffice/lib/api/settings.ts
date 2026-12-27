@@ -27,6 +27,7 @@ export type Settings = {
     model: string;
     max_tags: number;
     prompt?: string;
+    age_prompt?: string;
     reading_lists_enabled?: boolean;
     reading_list_prompt?: string;
   };

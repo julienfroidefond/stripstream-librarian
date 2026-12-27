@@ -197,6 +197,43 @@ pub async fn delete_genre(
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
+/// Remove a genre from a list of series, leaving every other series untouched
+#[utoipa::path(
+    post,
+    path = "/genres/unassign",
+    tag = "genres",
+    request_body = AssignGenreRequest,
+    responses(
+        (status = 200, description = "Unassigned"),
+        (status = 400, description = "Invalid request"),
+        (status = 401, description = "Unauthorized"),
+    ),
+    security(("Bearer" = []))
+)]
+pub async fn unassign_genre(
+    State(state): State<AppState>,
+    Json(body): Json<AssignGenreRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if body.genre.is_empty() {
+        return Err(ApiError::bad_request("genre cannot be empty"));
+    }
+    if body.series_ids.is_empty() {
+        return Err(ApiError::bad_request("series_ids cannot be empty"));
+    }
+
+    // The name is matched as stored (no trim), like `DELETE /genres/{name}`.
+    sqlx::query(
+        "UPDATE series SET genres = array_remove(genres, $1), updated_at = NOW() \
+         WHERE id = ANY($2) AND $1 = ANY(genres)",
+    )
+    .bind(&body.genre)
+    .bind(&body.series_ids)
+    .execute(&state.pool)
+    .await?;
+
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
 /// Assign a genre to a list of series (bulk)
 #[utoipa::path(
     post,

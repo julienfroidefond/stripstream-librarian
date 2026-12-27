@@ -50,6 +50,9 @@ récente.
 
 ## Conséquences
 
+- **Depuis la refonte de la page (2026-12)**, le vocabulaire compte aussi `unassign` (`POST /genres/unassign`) :
+  retirer un genre d'une seule série, sur le sujet de ce genre. L'après-écriture vit dans
+  `useGenreBrowse.reconcile` ; il n'y a plus de modale de genre.
 - Renommer un genre ne bloque plus l'assignation d'un autre ; les contrôles d'un genre ne sont
   désactivés que par une écriture sur ce genre, et le bouton « Suggest » n'attend plus les
   écritures.

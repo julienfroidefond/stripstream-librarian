@@ -9,16 +9,27 @@ import {
   fetchBooks,
   fetchGapSummary,
   fetchLibraries,
+  fetchSeriesGaps,
 } from "@/lib/api";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { paramInt, paramString, paramStringOr } from "@/lib/utils/searchParams";
-import { gapsForTab, isGapTab, isValidGap, totalCountKey, type GapTab } from "@/lib/metadata/gaps";
+import {
+  ALL_VIEW,
+  INCOMPLETE_VIEW,
+  isGapTab,
+  resolveView,
+  toCompleteCount,
+  type GapTab,
+} from "@/lib/metadata/gaps";
 import { metadataColumnCookie, parseVisibleColumns } from "@/lib/metadata/columns";
-import { LiveSearchForm, type LiveSearchField } from "@/app/components/LiveSearchForm";
-import { hasActiveFilters, libraryOptions, seriesStatusLabels } from "@/lib/catalog/filters";
+import { seriesStatusLabels } from "@/lib/catalog/filters";
 import { MetadataColumnsButton } from "@/app/components/MetadataColumnsButton";
 import { MetadataBooksTable, MetadataSeriesTable } from "@/app/components/MetadataTable";
-import { Card, CardContent, Icon, OffsetPagination, PendingCount } from "@/app/components/ui";
+import { BookWorklist } from "@/app/components/metadata/BookWorklist";
+import { GapNav } from "@/app/components/metadata/GapNav";
+import { MetadataFilters } from "@/app/components/metadata/MetadataFilters";
+import { SeriesWorklist } from "@/app/components/metadata/SeriesWorklist";
+import { Card, CardContent, Icon, OffsetPagination, buttonClasses } from "@/app/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +39,6 @@ function routeQuery(params: Record<string, string | undefined>): Record<string, 
     if (value) query[key] = value;
   }
   return query;
-}
-
-function chipClass(active: boolean): string {
-  return `inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
-    active
-      ? "border-primary bg-primary/10 text-foreground"
-      : "border-border/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-  }`;
 }
 
 export default async function MetadataPage({
@@ -53,14 +56,15 @@ export default async function MetadataPage({
   const searchQuery = paramStringOr(sp, "q", "");
   const page = paramInt(sp, "page", 1);
   const limit = paramInt(sp, "limit", 24);
-  const rawGap = paramString(sp, "gap");
-  const gap = isValidGap(tab, rawGap) ? rawGap : undefined;
+  const asTable = paramString(sp, "view") === "table";
 
   const [summary, libraries] = await Promise.all([
     fetchGapSummary(libraryId).catch(() => null),
     fetchLibraries().catch(() => [] as LibraryDto[]),
   ]);
   const summaryFailed = summary === null;
+  const view = resolveView(tab, paramString(sp, "gap"), summary);
+  const gap = view === ALL_VIEW ? undefined : view;
 
   const [series, books] = await Promise.all([
     tab === "series"
@@ -89,59 +93,57 @@ export default async function MetadataPage({
       : Promise.resolve(null),
   ]);
 
-  const items: (SeriesDto | BookDto)[] = tab === "series" ? series?.items ?? [] : books?.items ?? [];
-  const pageTotal = tab === "series" ? series?.total ?? 0 : books?.total ?? 0;
+  const seriesGaps =
+    series && !asTable
+      ? await fetchSeriesGaps(series.items.map((item) => item.series_id)).catch(() => [])
+      : [];
+
+  const pageTotal = (series ?? books)?.total ?? 0;
+  const isEmpty = (series ?? books)?.items.length === 0;
   const totalPages = Math.ceil(pageTotal / limit);
-  const total = summary ? summary[totalCountKey(tab)] : 0;
-  const visibleColumns = parseVisibleColumns(tab, cookieStore.get(metadataColumnCookie(tab))?.value);
   const libraryNames = Object.fromEntries(libraries.map((library) => [library.id, library.name]));
+  const visibleColumns = parseVisibleColumns(tab, cookieStore.get(metadataColumnCookie(tab))?.value);
 
-  const gaps = gapsForTab(tab);
-
-  const knownStatuses = seriesStatusLabels(t);
-
-  const filterValues: Record<string, string> = { q: searchQuery, library: libraryId || "" };
-  const filterFields: LiveSearchField[] = [
-    { name: "q", type: "text", label: t("common.search"), placeholder: t("metadata.gapsSearchPlaceholder") },
-    { name: "library", type: "select", label: t("books.library"), options: libraryOptions(t, libraries) },
-  ];
-  // `gap` comes from the summary cards, not from the form.
-  const hasFilter = Boolean(gap) || hasActiveFilters(filterValues, filterFields);
+  /** Current filters with some of them replaced; the page number always restarts. */
+  const queryWith = (changes: Record<string, string | undefined>) =>
+    routeQuery({
+      tab,
+      gap: view === INCOMPLETE_VIEW ? undefined : view,
+      view: asTable ? "table" : undefined,
+      library: libraryId,
+      q: searchQuery || undefined,
+      limit: paramString(sp, "limit"),
+      ...changes,
+    });
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-          <Icon name="database" size="xl" className="text-warning" />
-          {t("metadata.title")}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t("metadata.subtitle")}</p>
-      </div>
+      <h1 className="mb-6 text-3xl font-bold text-foreground">{t("metadata.title")}</h1>
 
-      <div className="mb-6 flex gap-1 border-b border-border/60">
-        {(["series", "books"] as const).map((value) => (
-          <Link
-            key={value}
-            href={{ pathname: "/metadata", query: routeQuery({ tab: value, library: libraryId, q: searchQuery || undefined }) }}
-            className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              tab === value
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon name={value === "series" ? "series" : "books"} size="sm" />
-            {t(value === "series" ? "metadata.tab.series" : "metadata.tab.books")}
-          </Link>
-        ))}
-      </div>
-
-      <LiveSearchForm
-        className="mb-6"
-        basePath="/metadata"
-        hiddenValues={{ tab }}
-        initialValues={filterValues}
-        fields={filterFields}
-      />
+      <nav aria-label={t("metadata.title")} className="mb-6 flex gap-7 border-b border-border">
+        {(["series", "books"] as const).map((value) => {
+          const active = tab === value;
+          const count = toCompleteCount(value, summary);
+          return (
+            <Link
+              key={value}
+              href={{ pathname: "/metadata", query: queryWith({ tab: value, gap: undefined }) }}
+              aria-current={active ? "page" : undefined}
+              className={`relative pb-3 font-semibold transition-colors ${
+                active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t(value === "series" ? "metadata.tab.series" : "metadata.tab.books")}
+              {count !== null && (
+                <span className="ml-1.5 text-sm font-normal tabular-nums text-muted-foreground">
+                  {t("metadata.toCompleteCount", { count: String(count) })}
+                </span>
+              )}
+              {active && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />}
+            </Link>
+          );
+        })}
+      </nav>
 
       {summaryFailed && (
         <Card className="mb-4 border-error/40">
@@ -152,76 +154,78 @@ export default async function MetadataPage({
         </Card>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link
-          href={{ pathname: "/metadata", query: routeQuery({ tab, library: libraryId, q: searchQuery || undefined }) }}
-          className={chipClass(!gap)}
-        >
-          <Icon name="layers" size="sm" />
-          {t("metadata.gap.all")}
-          <PendingCount count={total} />
-        </Link>
-        {gaps.map((def) => (
-          <Link
-            key={def.value}
-            href={{
-              pathname: "/metadata",
-              query: routeQuery({ tab, gap: def.value, library: libraryId, q: searchQuery || undefined }),
-            }}
-            className={chipClass(gap === def.value)}
+      <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-[200px_minmax(0,1fr)]">
+        <GapNav
+          tab={tab}
+          view={view}
+          summary={summary}
+          queryFor={(value) => queryWith({ gap: value === INCOMPLETE_VIEW ? undefined : value })}
+          t={t}
+        />
+
+        <div className="min-w-0">
+          <MetadataFilters
+            // Another view or tab restarts from the URL, the typed text included.
+            key={`${tab}:${view}:${asTable}`}
+            query={queryWith({ q: undefined, library: undefined })}
+            search={searchQuery}
+            libraryId={libraryId ?? ""}
+            libraries={libraries}
           >
-            <Icon name={def.icon} size="sm" />
-            {t(def.labelKey)}
-            <PendingCount count={summary ? summary[def.countKey] : 0} />
-          </Link>
-        ))}
-      </div>
+            {asTable && <MetadataColumnsButton kind={tab} visible={visibleColumns} />}
+            <Link
+              href={{ pathname: "/metadata", query: queryWith({ view: asTable ? undefined : "table" }) }}
+              className={buttonClasses({ variant: "outline", size: "sm" })}
+            >
+              {t(asTable ? "metadata.listView" : "metadata.tableView")}
+            </Link>
+          </MetadataFilters>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {t("metadata.resultCount", { count: String(pageTotal), plural: pageTotal !== 1 ? "s" : "" })}
-        </p>
-        <MetadataColumnsButton kind={tab} visible={visibleColumns} />
-      </div>
-
-      {items.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
-            {hasFilter ? t("metadata.emptyFiltered") : t("metadata.empty")}
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <Card>
-            <CardContent className="p-0">
-              {tab === "series" ? (
-                <MetadataSeriesTable
-                  series={items as SeriesDto[]}
-                  t={t}
-                  knownStatuses={knownStatuses}
-                  libraryNames={libraryNames}
-                  visibleColumns={visibleColumns}
-                />
-              ) : (
-                <MetadataBooksTable
-                  books={items as BookDto[]}
-                  t={t}
-                  libraryNames={libraryNames}
-                  visibleColumns={visibleColumns}
-                  locale={locale}
-                />
+          {isEmpty ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {t(searchQuery || libraryId || view === ALL_VIEW ? "metadata.emptyFiltered" : "metadata.empty")}
+            </p>
+          ) : (
+            <>
+              {asTable && (
+                <Card>
+                  <CardContent className="p-0">
+                    {series && (
+                      <MetadataSeriesTable
+                        series={series.items}
+                        t={t}
+                        knownStatuses={seriesStatusLabels(t)}
+                        libraryNames={libraryNames}
+                        visibleColumns={visibleColumns}
+                      />
+                    )}
+                    {books && (
+                      <MetadataBooksTable
+                        books={books.items}
+                        t={t}
+                        libraryNames={libraryNames}
+                        visibleColumns={visibleColumns}
+                        locale={locale}
+                      />
+                    )}
+                  </CardContent>
+                </Card>
               )}
-            </CardContent>
-          </Card>
+              {!asTable && series && (
+                <SeriesWorklist series={series.items} gaps={seriesGaps} view={view} libraryNames={libraryNames} />
+              )}
+              {!asTable && books && <BookWorklist books={books.items} view={view} libraryNames={libraryNames} />}
 
-          <OffsetPagination
-            currentPage={page}
-            totalPages={totalPages}
-            pageSize={limit}
-            totalItems={pageTotal}
-          />
-        </>
-      )}
+              <OffsetPagination
+                currentPage={page}
+                totalPages={totalPages}
+                pageSize={limit}
+                totalItems={pageTotal}
+              />
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 }

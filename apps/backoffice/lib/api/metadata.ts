@@ -180,3 +180,26 @@ export async function setMetadataLinkPrimary(
     body: JSON.stringify({ is_primary: isPrimary, sync_series: syncSeries, sync_books: syncBooks }),
   });
 }
+
+/** Values the AI proposes for the empty fields of a series; absent when it is not sure. */
+export type SeriesMetadataSuggestion = {
+  id: string;
+  description?: string;
+  genres?: string[];
+  authors?: string[];
+  publishers?: string[];
+  start_year?: number;
+  min_age?: number;
+  status?: string;
+  total_volumes?: number;
+};
+
+/** Same for a book. Never an ISBN: a model can only make one up. */
+export type BookMetadataSuggestion = {
+  id: string;
+  summary?: string;
+  authors?: string[];
+  publish_date?: string;
+  language?: string;
+  volume?: number;
+};

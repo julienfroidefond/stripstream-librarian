@@ -25,6 +25,7 @@ function makeApi(): GenreActionsApi {
     rename: vi.fn(async (_oldName: string, _newName: string): Promise<void> => {}),
     remove: vi.fn(async (_name: string): Promise<void> => {}),
     assign: vi.fn(async (_genre: string, _seriesIds: string[]): Promise<void> => {}),
+    unassign: vi.fn(async (_genre: string, _seriesIds: string[]): Promise<void> => {}),
     setMinAge: vi.fn(async (_seriesId: string, _minAge: number) => ({ min_age: _minAge })),
   };
 }
@@ -96,6 +97,24 @@ describe("createGenreActionStore", () => {
     await expect(remove).resolves.toBe(true);
     expect(api.remove).toHaveBeenCalledWith("Action");
     expect(store.busy("Action")).toBe(false);
+  });
+
+  it("removes a genre from one series, queued behind other writes on that genre", async () => {
+    const api = makeApi();
+    const adding = deferred();
+    vi.mocked(api.assign).mockReturnValueOnce(adding.promise);
+    const store = createGenreActionStore({ api });
+
+    const added = store.run({ type: "assign", genre: "Action", seriesIds: ["s1"] });
+    const removed = store.run({ type: "unassign", genre: "Action", seriesId: "s1" });
+    await Promise.resolve();
+    expect(api.unassign).not.toHaveBeenCalled();
+    expect(store.busy("Action")).toBe(true);
+
+    adding.resolve();
+    await expect(Promise.all([added, removed])).resolves.toEqual([true, true]);
+    expect(api.unassign).toHaveBeenCalledWith("Action", ["s1"]);
+    expect(api.remove).not.toHaveBeenCalled();
   });
 
   it("coalesces an identical write onto the in-flight request", async () => {

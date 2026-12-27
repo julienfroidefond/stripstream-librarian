@@ -58,7 +58,11 @@ pub enum Gap {
     Year,
     Cover,
     MinAge,
+    Status,
+    TotalVolumes,
     CommunityScore,
+    /// Any field a person can fill in by hand (cover and rating excluded).
+    Incomplete,
 }
 
 impl Gap {
@@ -71,7 +75,10 @@ impl Gap {
             "no_year" => Some(Self::Year),
             "no_cover" => Some(Self::Cover),
             "no_min_age" => Some(Self::MinAge),
+            "no_status" => Some(Self::Status),
+            "no_total_volumes" => Some(Self::TotalVolumes),
             "no_community_score" => Some(Self::CommunityScore),
+            "incomplete" => Some(Self::Incomplete),
             _ => None,
         }
     }

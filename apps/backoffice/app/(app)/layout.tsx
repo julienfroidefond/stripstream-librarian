@@ -60,6 +60,7 @@ const navEntries: NavEntry[] = [
     color: "text-info",
     children: [
       { href: "/genres", labelKey: "nav.genres", icon: "tag", color: "text-info" },
+      { href: "/ages", labelKey: "nav.ages", icon: "eye", color: "text-info" },
       { href: "/metadata", labelKey: "nav.metadata", icon: "document", color: "text-info" },
     ],
   },

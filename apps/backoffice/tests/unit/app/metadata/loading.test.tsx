@@ -18,20 +18,12 @@ describe("MetadataLoading", () => {
     expect(screen.getByText("common.loading")).toBeInTheDocument();
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 
-    // Title icon + title + subtitle.
-    expect(shimmers(screen.getByTestId("page-header-skeleton"))).toBe(3);
+    // Series / books tabs, then one entry per view.
+    expect(screen.getByTestId("loading-tabs").children).toHaveLength(2);
+    expect(screen.getByTestId("loading-views").children).toHaveLength(10);
 
-    // Series / books tabs.
-    expect(screen.getByTestId("page-tabs-skeleton").children).toHaveLength(2);
-
-    // Search input + one filter pill + the mobile filter toggle.
-    expect(shimmers(screen.getByTestId("filter-bar-skeleton"))).toBe(1 + 1 + 1);
-
-    // "all" chip + one chip per gap of the current tab.
-    expect(screen.getByTestId("loading-gap-chips").children).toHaveLength(8);
-    expect(shimmers(screen.getByTestId("loading-result-count"))).toBe(1);
-
-    // 9 header cells + 8 rows × 9 cells.
-    expect(shimmers(screen.getByTestId("table-card-skeleton"))).toBe(9 + 8 * 9);
+    // Search and library on one row, then cover, name and action per series.
+    expect(shimmers(screen.getByTestId("loading-filters"))).toBe(2);
+    expect(shimmers(screen.getByTestId("loading-rows"))).toBe(8 * 3);
   });
 });

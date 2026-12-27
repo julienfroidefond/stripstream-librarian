@@ -449,9 +449,16 @@ describe("archive and reading overview", () => {
     });
   });
 
-  it("fetches the reading overview", async () => {
-    await getReadingOverview();
+  it("fetches the reading overview and tolerates an API without volumes", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify([{ user_id: "u1", series_progress: [{ series_id: "s1" }] }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const overview = await getReadingOverview();
     expect(lastCall()).toMatchObject({ url: "/admin/reading-overview", method: "GET" });
+    expect(overview[0].series_progress[0].volumes).toEqual([]);
   });
 
   it("fetches the books of a series for a user", async () => {
