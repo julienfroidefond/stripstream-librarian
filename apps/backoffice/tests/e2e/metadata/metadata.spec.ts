@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 
-import { uniqueName } from "../helpers";
+import { uniqueName, waitForHydration } from "../helpers";
 import { getSeriesMetadata } from "../support/api";
 import { createMetadataSeries, removeMetadataSeries } from "../support/metadata";
 
 test.describe("métadonnées — fiches à compléter", () => {
   test("bascule entre séries et livres", async ({ page }) => {
     await page.goto("/metadata");
+    await waitForHydration(page, "main input[type=search]");
     const main = page.locator("main");
 
     await expect(main.locator("h1")).toContainText("Metadata");
@@ -23,6 +24,7 @@ test.describe("métadonnées — fiches à compléter", () => {
 
   test("la recherche se combine avec le champ choisi et la vue tableau", async ({ page }) => {
     await page.goto("/metadata?gap=all");
+    await waitForHydration(page, "main input[type=search]");
     const main = page.locator("main");
 
     await main.getByRole("link", { name: "Table view" }).click();
@@ -42,6 +44,7 @@ test.describe("métadonnées — fiches à compléter", () => {
     const series = await createMetadataSeries({ name: uniqueName("E2E To Complete") });
     try {
       await page.goto(`/metadata?gap=no_year&q=${encodeURIComponent(series.name)}`);
+      await waitForHydration(page, "main input[type=search]");
       await page.getByRole("button", { name: new RegExp(`^${series.name}`) }).click();
       await page.getByRole("textbox", { name: "Year" }).fill("1984");
       await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -62,6 +65,7 @@ test.describe("métadonnées — fiches à compléter", () => {
         route.fulfill({ json: { suggestions: [{ id: series.seriesId, start_year: 1991, status: "ended" }] } }),
       );
       await page.goto(`/metadata?gap=all&q=${encodeURIComponent(series.name)}`);
+      await waitForHydration(page, "main input[type=search]");
       await page.getByRole("button", { name: "Suggest with AI" }).click();
       await page.getByRole("button", { name: "Accept Year: 1991" }).click();
       await expect

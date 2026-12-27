@@ -82,6 +82,23 @@ describe("AgesClient", () => {
     await waitFor(() => expect(bar).not.toBeInTheDocument());
   });
 
+  it("keeps a series checked while the selection was being saved", async () => {
+    let finish = () => {};
+    api.ages.assign.mockImplementation(
+      (ids: string[], min_age: number) =>
+        new Promise((resolve) => {
+          finish = () => resolve(ids.map((series_id) => ({ series_id, min_age })));
+        }),
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Akira" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Selection actions" })).getByRole("button", { name: "Ages 16+" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Blame" }));
+    finish();
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Akira" })).not.toBeChecked());
+    expect(screen.getByRole("checkbox", { name: "Blame" })).toBeChecked();
+  });
+
   it("explains each AI suggestion and saves nothing before it is accepted", async () => {
     api.ages.aiSuggest.mockResolvedValue({
       suggestions: [

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-import { escapeRegExp, uniqueName } from "../helpers";
+import { escapeRegExp, uniqueName, waitForHydration } from "../helpers";
 import { getSeriesMetadata } from "../support/api";
 import {
   createMetadataSeries,
@@ -43,6 +43,7 @@ test.describe("genres — actions de la page", () => {
 
     try {
       await page.goto("/genres");
+      await waitForHydration(page, "main input[type=search]");
       await expect(page.locator("main h1")).toHaveText("Genres");
 
       const searched = browseResponse(
@@ -113,6 +114,7 @@ test.describe("genres — actions de la page", () => {
 
     try {
       await page.goto("/genres");
+      await waitForHydration(page, "main input[type=search]");
       const genres = page.getByRole("navigation", { name: "Genres" });
       await genres.getByPlaceholder("Find a genre").fill(genre);
 
@@ -143,6 +145,7 @@ test.describe("genres — actions de la page", () => {
 
     try {
       await page.goto("/genres");
+      await waitForHydration(page, "main input[type=search]");
       const genres = page.getByRole("navigation", { name: "Genres" });
       await genres.getByRole("button", { name: new RegExp(`^${escapeRegExp(genre)}`) }).click();
       const heading = page.locator("main h2");

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import { escapeRegExp, uniqueName } from "../helpers";
+import { escapeRegExp, uniqueName, waitForHydration } from "../helpers";
 import { createMetadataSeries, removeMetadataSeries } from "../support/metadata";
 
 test.describe("auteurs", () => {
@@ -56,6 +56,7 @@ test.describe("genres", () => {
 
     try {
       await page.goto("/genres");
+      await waitForHydration(page, "main input[type=search]");
       await page.getByPlaceholder("Search a series…").fill(`etoile ${token.toLowerCase()}`);
       await expect(page.getByRole("link", { name: series.name, exact: true })).toBeVisible();
       await expect(page.locator("main h2")).toContainText("1 series");

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-import { uniqueName } from "../helpers";
+import { uniqueName, waitForHydration } from "../helpers";
 import { getSeriesMetadata } from "../support/api";
 import { createMetadataSeries, removeMetadataSeries } from "../support/metadata";
 
@@ -17,6 +17,7 @@ test.describe("âges — actions de la page", () => {
 
     try {
       await page.goto("/ages");
+      await waitForHydration(page, "main input[type=search]");
       await expect(page.locator("main h1")).toHaveText("Ages");
       await page.getByRole("button", { name: /^All series/ }).click();
       await page.getByPlaceholder("Search a series…").fill(token);
@@ -31,6 +32,8 @@ test.describe("âges — actions de la page", () => {
       const bar = page.getByRole("region", { name: "Selection actions" });
       await bar.getByRole("button", { name: "Ages 6+" }).click();
       await expect.poll(async () => [await ageOf(first.seriesId), await ageOf(second.seriesId)]).toEqual([6, 6]);
+      // La sélection se vide une fois la liste relue : ne pas recocher avant.
+      await expect(bar).toBeHidden();
 
       // Suggestions IA mockées : aucun appel au provider réel.
       await page.route("**/api/ages/ai-suggest", route =>

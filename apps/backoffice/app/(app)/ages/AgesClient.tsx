@@ -93,7 +93,9 @@ export function AgesClient({ initialBrowse, libraries }: AgesClientProps) {
 
   const saveSelection = async (age: number | null) => {
     const success = t("ages.saved", { count: String(selectedIds.length), plural: selectedIds.length !== 1 ? "s" : "" });
-    if (await save([{ age, seriesIds: selectedIds }], success)) setChecked(new Set());
+    if (!(await save([{ age, seriesIds: selectedIds }], success))) return;
+    // Series checked while the save was running stay checked.
+    setChecked((current) => new Set([...current].filter((id) => !selectedIds.includes(id))));
   };
 
   const entry = (key: string, target: AgeView, label: string, count: number) => (
