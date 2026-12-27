@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.230 — 2026-12-27
+
+### Nouveautés
+
+- redesign progress, metadata and genres, add ages and AI suggestions ([#399](https://github.com/julienfroidefond/stripstream-librarian/pull/399))
+
 ## v3.32.229 — 2026-12-27
 
 ### Nouveautés
