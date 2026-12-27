@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.229 — 2026-12-27
+
+### Nouveautés
+
+- **backoffice** — sort progress series by rating and export Markdown ([#398](https://github.com/julienfroidefond/stripstream-librarian/pull/398))
+
 ## v3.32.228 — 2026-12-25
 
 <details>
