@@ -4,6 +4,16 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.232 — 2026-12-28
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **deps** — bump lukemathwalker/cargo-chef in /apps/api ([#400](https://github.com/julienfroidefond/stripstream-librarian/pull/400))
+- **deps** — bump the rust-non-major group with 2 updates ([#401](https://github.com/julienfroidefond/stripstream-librarian/pull/401))
+
+</details>
+
 ## v3.32.231 — 2026-12-28
 
 <details>
