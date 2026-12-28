@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.233 — 2026-12-28
+
+### Corrections
+
+- **security** — bump domutils, css-what et css-select dans apps/docs ([#403](https://github.com/julienfroidefond/stripstream-librarian/pull/403))
+
 ## v3.32.232 — 2026-12-28
 
 <details>
