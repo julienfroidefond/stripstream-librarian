@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.231 — 2026-12-28
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump @vitejs/plugin-react ([#402](https://github.com/julienfroidefond/stripstream-librarian/pull/402))
+
+</details>
+
 ## v3.32.230 — 2026-12-27
 
 ### Nouveautés
