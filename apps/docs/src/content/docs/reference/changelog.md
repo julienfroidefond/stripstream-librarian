@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.239 — 2026-12-29
+
+### Refactoring
+
+- **discovery** — remove SensCritique top lists ([#409](https://github.com/julienfroidefond/stripstream-librarian/pull/409))
+
 ## v3.32.238 — 2026-12-29
 
 ### Nouveautés
