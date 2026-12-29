@@ -11,7 +11,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Datelike, Duration, TimeZone, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -1965,4 +1965,642 @@ async fn reading_progress_update_invalidates_cached_overview(pool: PgPool) {
     assert_eq!(after.currently_reading.len(), 1);
     assert_eq!(after.currently_reading[0].book_id, book.to_string());
     assert_eq!(after.currently_reading[0].current_page, 3);
+}
+
+// ---------------------------------------------------------------------------
+// get_reading_overview_year
+// ---------------------------------------------------------------------------
+
+fn utc(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(year, month, day, hour, minute, 0)
+        .unwrap()
+}
+
+async fn fetch_year(state: &AppState, user_id: Uuid, year: Option<i32>) -> UserReadingYear {
+    let Json(resp) = get_reading_overview_year(
+        State(state.clone()),
+        Path(user_id),
+        Query(ReadingOverviewYearQuery { year }),
+    )
+    .await
+    .unwrap();
+    resp
+}
+
+async fn set_series_genres(pool: &PgPool, series_id: Uuid, genres: &[&str]) {
+    let genres: Vec<String> = genres.iter().map(|g| g.to_string()).collect();
+    sqlx::query("UPDATE series SET genres = $1 WHERE id = $2")
+        .bind(genres)
+        .bind(series_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn set_series_authors(pool: &PgPool, series_id: Uuid, authors: &[&str]) {
+    let authors: Vec<String> = authors.iter().map(|a| a.to_string()).collect();
+    sqlx::query("UPDATE series SET authors = $1 WHERE id = $2")
+        .bind(authors)
+        .bind(series_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn set_book_volume(pool: &PgPool, book_id: Uuid, volume: Option<i32>, volume_type: &str) {
+    sqlx::query("UPDATE books SET volume = $1, volume_type = $2 WHERE id = $3")
+        .bind(volume)
+        .bind(volume_type)
+        .bind(book_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn set_rating(pool: &PgPool, user_id: Uuid, series_id: Uuid, rating: i16) {
+    sqlx::query("INSERT INTO series_user_ratings (user_id, series_id, rating) VALUES ($1, $2, $3)")
+        .bind(user_id)
+        .bind(series_id)
+        .bind(rating)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_empty_returns_zero_filled_months(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let user = create_user(&pool, "reader").await;
+
+    let resp = fetch_year(&state, user, None).await;
+
+    let current_year = Utc::now().year();
+    assert_eq!(resp.year, current_year);
+    assert_eq!(resp.available_years, vec![current_year]);
+    assert_eq!(resp.books_read, 0);
+    assert_eq!(resp.pages_read, 0);
+    assert_eq!(resp.active_days, 0);
+    assert_eq!(resp.best_streak, 0);
+    assert_eq!(resp.series_read, 0);
+    assert_eq!(resp.series_completed, 0);
+    assert_eq!(resp.favorite_series, None);
+    assert_eq!(resp.monthly.len(), 12);
+    for (index, month) in resp.monthly.iter().enumerate() {
+        assert_eq!(month.month, index as i32 + 1);
+        assert_eq!(month.books_read, 0);
+        assert_eq!(month.pages_read, 0);
+    }
+    assert!(resp.top_series.is_empty());
+    assert!(resp.top_genres.is_empty());
+    assert!(resp.top_authors.is_empty());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_scopes_reads_by_utc_year(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let s1 = create_series(&pool, library, "S1").await;
+    let s2 = create_series(&pool, library, "S2").await;
+    let alice = create_user(&pool, "alice").await;
+    let bob = create_user(&pool, "bob").await;
+
+    let b1 = create_simple_book(&pool, library, Some(s1), "B1", 100).await;
+    let b2 = create_simple_book(&pool, library, Some(s1), "B2", 50).await;
+    let b3 = create_simple_book(&pool, library, Some(s2), "B3", 30).await;
+    let b4 = create_simple_book(&pool, library, Some(s2), "B4", 20).await;
+    let b5 = create_simple_book(&pool, library, None, "B5", 40).await;
+    let b6 = create_simple_book(&pool, library, Some(s1), "B6", 999).await;
+    let b7 = create_simple_book(&pool, library, Some(s1), "B7", 20).await;
+    let b8 = create_simple_book(&pool, library, Some(s2), "B8", 10).await;
+    let bob_book = create_simple_book(&pool, library, Some(s1), "Bob", 500).await;
+
+    set_progress(
+        &pool,
+        b1,
+        alice,
+        "read",
+        Some(100),
+        Some(utc(2024, 1, 1, 10, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        b2,
+        alice,
+        "read",
+        Some(50),
+        Some(utc(2024, 1, 2, 10, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        b3,
+        alice,
+        "read",
+        Some(30),
+        Some(utc(2024, 1, 3, 23, 30)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        b4,
+        alice,
+        "read",
+        Some(20),
+        Some(utc(2024, 1, 5, 8, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        b5,
+        alice,
+        "read",
+        Some(40),
+        Some(utc(2024, 3, 10, 12, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        b6,
+        alice,
+        "reading",
+        Some(3),
+        Some(utc(2024, 2, 1, 12, 0)),
+    )
+    .await;
+    // 00:30 UTC on Jan 1st 2025 belongs to 2025.
+    set_progress(
+        &pool,
+        b7,
+        alice,
+        "read",
+        Some(20),
+        Some(utc(2025, 1, 1, 0, 30)),
+    )
+    .await;
+    // 23:59 UTC on Dec 31st 2024 belongs to 2024.
+    set_progress(
+        &pool,
+        b8,
+        alice,
+        "read",
+        Some(10),
+        Some(utc(2024, 12, 31, 23, 59)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        bob_book,
+        bob,
+        "read",
+        Some(500),
+        Some(utc(2024, 6, 1, 12, 0)),
+    )
+    .await;
+
+    let y2024 = fetch_year(&state, alice, Some(2024)).await;
+    assert_eq!(y2024.year, 2024);
+    assert_eq!(y2024.books_read, 6);
+    assert_eq!(y2024.pages_read, 250);
+    assert_eq!(y2024.active_days, 6);
+    assert_eq!(y2024.best_streak, 3);
+    assert_eq!(y2024.series_read, 2);
+    assert_eq!(y2024.monthly[0].books_read, 4);
+    assert_eq!(y2024.monthly[0].pages_read, 200);
+    assert_eq!(y2024.monthly[1].books_read, 0);
+    assert_eq!(y2024.monthly[2].books_read, 1);
+    assert_eq!(y2024.monthly[2].pages_read, 40);
+    assert_eq!(y2024.monthly[11].books_read, 1);
+    assert_eq!(y2024.monthly[11].pages_read, 10);
+    let current_year = Utc::now().year();
+    for expected in [2025, 2024, current_year] {
+        assert!(y2024.available_years.contains(&expected));
+    }
+    let mut sorted = y2024.available_years.clone();
+    sorted.sort_unstable_by(|a, b| b.cmp(a));
+    assert_eq!(y2024.available_years, sorted);
+    assert_eq!(
+        y2024
+            .available_years
+            .iter()
+            .filter(|&&y| y == current_year)
+            .count(),
+        1
+    );
+
+    let y2025 = fetch_year(&state, alice, Some(2025)).await;
+    assert_eq!(y2025.books_read, 1);
+    assert_eq!(y2025.pages_read, 20);
+    assert_eq!(y2025.active_days, 1);
+    assert_eq!(y2025.best_streak, 1);
+    assert_eq!(y2025.series_read, 1);
+    assert_eq!(y2025.monthly[0].books_read, 1);
+    assert_eq!(y2025.monthly[0].pages_read, 20);
+
+    let empty = fetch_year(&state, alice, Some(2020)).await;
+    assert_eq!(empty.books_read, 0);
+    assert!(empty.available_years.contains(&2020));
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_ranks_top_series_and_favorite(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let user = create_user(&pool, "alice").await;
+
+    let alpha = create_series(&pool, library, "Alpha").await;
+    let beta = create_series(&pool, library, "Beta").await;
+    let charlie = create_series(&pool, library, "Charlie").await;
+    let delta = create_series(&pool, library, "Delta").await;
+    let echo = create_series(&pool, library, "Echo").await;
+    let extra: Vec<Uuid> = {
+        let mut names = Vec::new();
+        for index in 1..=5 {
+            names.push(create_series(&pool, library, &format!("Extra {index}")).await);
+        }
+        names
+    };
+
+    // Alpha: rated 9/10, two volumes read; cover must be the lowest regular volume.
+    let alpha_v2 = create_simple_book(&pool, library, Some(alpha), "Alpha 2", 100).await;
+    let alpha_v1 = create_simple_book(&pool, library, Some(alpha), "Alpha 1", 100).await;
+    let alpha_hs = create_simple_book(&pool, library, Some(alpha), "Alpha HS", 40).await;
+    set_book_volume(&pool, alpha_v2, Some(2), "regular").await;
+    set_book_volume(&pool, alpha_v1, Some(1), "regular").await;
+    set_book_volume(&pool, alpha_hs, Some(0), "hs").await;
+    set_rating(&pool, user, alpha, 9).await;
+
+    let beta_v1 = create_simple_book(&pool, library, Some(beta), "Beta 1", 80).await;
+    set_rating(&pool, user, beta, 9).await;
+
+    let charlie_v1 = create_simple_book(&pool, library, Some(charlie), "Charlie 1", 60).await;
+    set_rating(&pool, user, charlie, 6).await;
+
+    // Delta is unrated but read three times: ratings still rank above volume count.
+    let delta_books = [
+        create_simple_book(&pool, library, Some(delta), "Delta 1", 10).await,
+        create_simple_book(&pool, library, Some(delta), "Delta 2", 10).await,
+        create_simple_book(&pool, library, Some(delta), "Delta 3", 10).await,
+    ];
+
+    // Echo has only an HS book, which is still its cover.
+    let echo_hs = create_simple_book(&pool, library, Some(echo), "Echo HS", 20).await;
+    set_book_volume(&pool, echo_hs, Some(1), "hs").await;
+
+    for (index, &book) in [alpha_v2, alpha_v1, alpha_hs, beta_v1, charlie_v1]
+        .iter()
+        .chain(delta_books.iter())
+        .chain(std::iter::once(&echo_hs))
+        .enumerate()
+    {
+        set_progress(
+            &pool,
+            book,
+            user,
+            "read",
+            Some(10),
+            Some(utc(2024, 1, 1 + index as u32, 12, 0)),
+        )
+        .await;
+    }
+    for series in extra {
+        let book = create_simple_book(&pool, library, Some(series), "Extra", 10).await;
+        set_progress(
+            &pool,
+            book,
+            user,
+            "read",
+            Some(10),
+            Some(utc(2024, 2, 1, 12, 0)),
+        )
+        .await;
+    }
+
+    let resp = fetch_year(&state, user, Some(2024)).await;
+
+    let names: Vec<&str> = resp
+        .top_series
+        .iter()
+        .map(|s| s.series_name.as_str())
+        .collect();
+    assert_eq!(resp.top_series.len(), 8);
+    assert_eq!(&names[..5], &["Alpha", "Beta", "Charlie", "Delta", "Echo"]);
+    assert_eq!(resp.favorite_series.as_deref(), Some("Alpha"));
+
+    let top_alpha = &resp.top_series[0];
+    assert_eq!(top_alpha.series_id, alpha.to_string());
+    assert_eq!(
+        top_alpha.cover_book_id.as_deref(),
+        Some(alpha_v1.to_string().as_str())
+    );
+    assert_eq!(top_alpha.books_read, 3);
+    assert_eq!(top_alpha.pages_read, 240);
+    assert_eq!(top_alpha.user_rating, Some(9));
+
+    let top_delta = &resp.top_series[3];
+    assert_eq!(top_delta.books_read, 3);
+    assert_eq!(top_delta.user_rating, None);
+    assert_eq!(
+        top_delta.cover_book_id.as_deref(),
+        Some(delta_books[0].to_string().as_str())
+    );
+
+    let top_echo = &resp.top_series[4];
+    assert_eq!(
+        top_echo.cover_book_id.as_deref(),
+        Some(echo_hs.to_string().as_str())
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_aggregates_genres_and_authors(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let user = create_user(&pool, "alice").await;
+
+    let s1 = create_series(&pool, library, "S1").await;
+    set_series_genres(&pool, s1, &["Action", "Aventure", "Action", " "]).await;
+    set_series_authors(&pool, s1, &["Auteur A", "Auteur B"]).await;
+
+    let s2 = create_series(&pool, library, "S2").await;
+    set_series_genres(&pool, s2, &["Action"]).await;
+
+    let s3 = create_series(&pool, library, "S3").await;
+    set_series_genres(
+        &pool,
+        s3,
+        &["Drame", "Fantastique", "Horreur", "Policier", "Romance"],
+    )
+    .await;
+
+    let s1_b1 = create_book(
+        &pool,
+        library,
+        Some(s1),
+        "S1B1",
+        "comic",
+        vec!["Auteur C".into()],
+        Some("Auteur C"),
+        100,
+    )
+    .await;
+    let s1_b2 = create_book(
+        &pool,
+        library,
+        Some(s1),
+        "S1B2",
+        "comic",
+        vec!["Auteur D".into()],
+        Some("Auteur D"),
+        100,
+    )
+    .await;
+    let s2_b1 = create_book(
+        &pool,
+        library,
+        Some(s2),
+        "S2B1",
+        "comic",
+        vec!["Auteur C".into()],
+        None,
+        50,
+    )
+    .await;
+    let s3_b1 = create_book(
+        &pool,
+        library,
+        Some(s3),
+        "S3B1",
+        "comic",
+        Vec::new(),
+        Some("Auteur E"),
+        30,
+    )
+    .await;
+    let standalone = create_book(
+        &pool,
+        library,
+        None,
+        "Standalone",
+        "comic",
+        vec!["Auteur F".into()],
+        Some("Auteur F"),
+        20,
+    )
+    .await;
+
+    for (index, book) in [s1_b1, s1_b2, s2_b1, s3_b1, standalone]
+        .into_iter()
+        .enumerate()
+    {
+        set_progress(
+            &pool,
+            book,
+            user,
+            "read",
+            Some(10),
+            Some(utc(2024, 1, 1 + index as u32, 12, 0)),
+        )
+        .await;
+    }
+
+    let resp = fetch_year(&state, user, Some(2024)).await;
+
+    let genres: Vec<(&str, i64, i64)> = resp
+        .top_genres
+        .iter()
+        .map(|g| (g.genre.as_str(), g.books_read, g.series_count))
+        .collect();
+    assert_eq!(
+        genres,
+        vec![
+            ("Action", 3, 2),
+            ("Aventure", 2, 1),
+            ("Drame", 1, 1),
+            ("Fantastique", 1, 1),
+            ("Horreur", 1, 1),
+        ]
+    );
+
+    let authors: Vec<(&str, i64, i64)> = resp
+        .top_authors
+        .iter()
+        .map(|a| (a.author.as_str(), a.books_read, a.series_count))
+        .collect();
+    assert_eq!(
+        authors,
+        vec![
+            ("Auteur A", 2, 1),
+            ("Auteur B", 2, 1),
+            ("Auteur C", 1, 1),
+            ("Auteur E", 1, 1),
+            ("Auteur F", 1, 0),
+        ]
+    );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_counts_completed_series(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let user = create_user(&pool, "alice").await;
+    let other = create_user(&pool, "bob").await;
+
+    // Complete: two regular volumes read in 2024.
+    let s_complete = create_series(&pool, library, "Complete").await;
+    let c1 = create_simple_book(&pool, library, Some(s_complete), "C1", 10).await;
+    let c2 = create_simple_book(&pool, library, Some(s_complete), "C2", 10).await;
+    set_progress(
+        &pool,
+        c1,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 1, 1, 12, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        c2,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 2, 1, 12, 0)),
+    )
+    .await;
+
+    // Complete despite an unread HS, since regular volumes are all read.
+    let s_hs_ignored = create_series(&pool, library, "HsIgnored").await;
+    let hi1 = create_simple_book(&pool, library, Some(s_hs_ignored), "HI1", 10).await;
+    let hi_hs = create_simple_book(&pool, library, Some(s_hs_ignored), "HI HS", 10).await;
+    set_book_volume(&pool, hi_hs, Some(1), "hs").await;
+    set_progress(
+        &pool,
+        hi1,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 3, 1, 12, 0)),
+    )
+    .await;
+
+    // Complete: only HS volumes, all read.
+    let s_hs_only = create_series(&pool, library, "HsOnly").await;
+    let ho1 = create_simple_book(&pool, library, Some(s_hs_only), "HO1", 10).await;
+    let ho2 = create_simple_book(&pool, library, Some(s_hs_only), "HO2", 10).await;
+    set_book_volume(&pool, ho1, Some(1), "hs").await;
+    set_book_volume(&pool, ho2, Some(2), "hs").await;
+    set_progress(
+        &pool,
+        ho1,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 4, 1, 12, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        ho2,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 4, 2, 12, 0)),
+    )
+    .await;
+
+    // Incomplete: one of two regular volumes read.
+    let s_partial = create_series(&pool, library, "Partial").await;
+    let p1 = create_simple_book(&pool, library, Some(s_partial), "P1", 10).await;
+    let _p2 = create_simple_book(&pool, library, Some(s_partial), "P2", 10).await;
+    set_progress(
+        &pool,
+        p1,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 5, 1, 12, 0)),
+    )
+    .await;
+
+    // Incomplete: all non-HS volumes read, but an HS is still in progress.
+    let s_reading = create_series(&pool, library, "Reading").await;
+    let r1 = create_simple_book(&pool, library, Some(s_reading), "R1", 10).await;
+    let r_hs = create_simple_book(&pool, library, Some(s_reading), "R HS", 10).await;
+    set_book_volume(&pool, r_hs, Some(1), "hs").await;
+    set_progress(
+        &pool,
+        r1,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2024, 6, 1, 12, 0)),
+    )
+    .await;
+    set_progress(
+        &pool,
+        r_hs,
+        user,
+        "reading",
+        Some(2),
+        Some(utc(2024, 6, 2, 12, 0)),
+    )
+    .await;
+
+    // Completed in 2023, so it does not count for 2024.
+    let s_2023 = create_series(&pool, library, "Old").await;
+    let old = create_simple_book(&pool, library, Some(s_2023), "Old 1", 10).await;
+    set_progress(
+        &pool,
+        old,
+        user,
+        "read",
+        Some(10),
+        Some(utc(2023, 12, 31, 23, 59)),
+    )
+    .await;
+
+    // Completed by another user only.
+    let s_other = create_series(&pool, library, "Other").await;
+    let o1 = create_simple_book(&pool, library, Some(s_other), "O1", 10).await;
+    set_progress(
+        &pool,
+        o1,
+        other,
+        "read",
+        Some(10),
+        Some(utc(2024, 7, 1, 12, 0)),
+    )
+    .await;
+
+    let y2024 = fetch_year(&state, user, Some(2024)).await;
+    assert_eq!(y2024.series_completed, 3);
+
+    let y2023 = fetch_year(&state, user, Some(2023)).await;
+    assert_eq!(y2023.series_completed, 1);
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_year_validates_year(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let user = create_user(&pool, "alice").await;
+
+    let default = fetch_year(&state, user, None).await;
+    assert_eq!(default.year, Utc::now().year());
+
+    for year in [0, 1899, 10_000, -1] {
+        let err = expect_err(
+            get_reading_overview_year(
+                State(state.clone()),
+                Path(user),
+                Query(ReadingOverviewYearQuery { year: Some(year) }),
+            )
+            .await,
+        );
+        assert_eq!(err.status, StatusCode::BAD_REQUEST);
+    }
+
+    let bounds = fetch_year(&state, user, Some(9999)).await;
+    assert_eq!(bounds.year, 9999);
+    assert!(bounds.available_years.contains(&9999));
 }

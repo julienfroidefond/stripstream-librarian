@@ -172,3 +172,54 @@ export async function getReadingOverviewSeriesBooks(
   const qs = seriesId ? `?series_id=${encodeURIComponent(seriesId)}` : "";
   return apiFetch<UserReadingOverviewSeriesBookDto[]>(`/admin/reading-overview/${userId}/series-books${qs}`);
 }
+
+export type UserReadingYearMonthDto = {
+  /** 1 (January) to 12 (December). */
+  month: number;
+  books_read: number;
+  pages_read: number;
+};
+
+export type UserReadingYearSeriesDto = {
+  series_id: string;
+  series_name: string;
+  cover_book_id: string | null;
+  books_read: number;
+  pages_read: number;
+  user_rating: number | null;
+};
+
+export type UserReadingYearGenreDto = {
+  genre: string;
+  books_read: number;
+  series_count: number;
+};
+
+export type UserReadingYearAuthorDto = {
+  author: string;
+  books_read: number;
+  series_count: number;
+};
+
+/** Yearly reading recap of one reader, scoped to a UTC calendar year. */
+export type UserReadingYearDto = {
+  year: number;
+  available_years: number[];
+  books_read: number;
+  pages_read: number;
+  active_days: number;
+  best_streak: number;
+  series_read: number;
+  series_completed: number;
+  favorite_series: string | null;
+  monthly: UserReadingYearMonthDto[];
+  top_series: UserReadingYearSeriesDto[];
+  top_genres: UserReadingYearGenreDto[];
+  top_authors: UserReadingYearAuthorDto[];
+};
+
+/** Yearly reading recap; `year` defaults to the current UTC year on the API side. */
+export async function getReadingOverviewYear(userId: string, year?: number): Promise<UserReadingYearDto> {
+  const qs = year != null ? `?year=${year}` : "";
+  return apiFetch<UserReadingYearDto>(`/admin/reading-overview/${encodeURIComponent(userId)}/year${qs}`);
+}

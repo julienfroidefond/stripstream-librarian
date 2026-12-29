@@ -456,6 +456,10 @@ async fn main() -> anyhow::Result<()> {
             get(stats::get_reading_overview_series_books),
         )
         .route(
+            "/admin/reading-overview/{user_id}/year",
+            get(stats::get_reading_overview_year),
+        )
+        .route(
             "/series/{series_id}/anilist",
             get(integrations::anilist::get_series_link_by_id),
         )

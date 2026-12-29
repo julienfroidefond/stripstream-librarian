@@ -270,3 +270,64 @@ pub struct UserReadingOverview {
     pub recently_read_total: i64,
     pub series_progress: Vec<UserReadingOverviewSeries>,
 }
+
+#[derive(Deserialize, IntoParams)]
+pub struct ReadingOverviewYearQuery {
+    /// Calendar year (UTC); defaults to the current year
+    pub year: Option<i32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, ToSchema, sqlx::FromRow)]
+pub struct UserReadingYearMonth {
+    /// Month number, 1 (January) to 12 (December)
+    pub month: i32,
+    pub books_read: i64,
+    pub pages_read: i64,
+}
+
+#[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+pub struct UserReadingYearSeries {
+    pub series_id: String,
+    pub series_name: String,
+    /// First volume of the series, used as its cover
+    pub cover_book_id: Option<String>,
+    pub books_read: i64,
+    pub pages_read: i64,
+    /// Current user's own rating for the series (half-star scale: 1-10), if any.
+    pub user_rating: Option<i16>,
+}
+
+#[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+pub struct UserReadingYearGenre {
+    pub genre: String,
+    pub books_read: i64,
+    pub series_count: i64,
+}
+
+#[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
+pub struct UserReadingYearAuthor {
+    pub author: String,
+    pub books_read: i64,
+    pub series_count: i64,
+}
+
+/// Yearly reading recap ("My Year") of one reader, scoped to a UTC calendar year.
+#[derive(Serialize, ToSchema)]
+pub struct UserReadingYear {
+    pub year: i32,
+    /// Years with at least one book read, plus the current and requested ones
+    pub available_years: Vec<i32>,
+    pub books_read: i64,
+    pub pages_read: i64,
+    pub active_days: i64,
+    pub best_streak: i64,
+    pub series_read: i64,
+    pub series_completed: i64,
+    /// Highest-rated series read during the year, if any was rated
+    pub favorite_series: Option<String>,
+    /// Every month of the year, January first, zero-filled
+    pub monthly: Vec<UserReadingYearMonth>,
+    pub top_series: Vec<UserReadingYearSeries>,
+    pub top_genres: Vec<UserReadingYearGenre>,
+    pub top_authors: Vec<UserReadingYearAuthor>,
+}
