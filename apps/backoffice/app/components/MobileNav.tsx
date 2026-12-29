@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { NavIcon } from "./ui";
+import { Icon, NavIcon } from "./ui";
 import type { IconName } from "./ui/Icon";
 import { useTranslation } from "@/lib/i18n/context";
 import { browserApi } from "@/lib/api/browser";
@@ -14,12 +14,25 @@ import type { NavHref } from "@/lib/ui/navigation";
 import type { UserDto } from "@/lib/api";
 import { DURATION, EASE_OUT, EASE_PROJECTION, springSnap } from "@/lib/ui/motion";
 
-type NavItem = {
+export type MobileNavLink = {
   href: NavHref;
   label: string;
   icon: IconName;
   color?: string;
 };
+
+export type MobileNavGroup = {
+  label: string;
+  icon: IconName;
+  color?: string;
+  items: MobileNavLink[];
+};
+
+export type MobileNavEntry = MobileNavLink | MobileNavGroup;
+
+function isActivePath(pathname: string, href: string) {
+  return pathname === href || (href !== "/" && pathname.startsWith(href));
+}
 
 const HamburgerIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-5 h-5">
@@ -33,15 +46,17 @@ const XIcon = () => (
   </svg>
 );
 
-export function MobileNav({ navItems, users, activeUserId, setActiveUserAction }: {
-  navItems: NavItem[];
+export function MobileNav({ entries, users, activeUserId, setActiveUserAction }: {
+  entries: MobileNavEntry[];
   users: UserDto[];
   activeUserId: string | null;
   setActiveUserAction: (formData: FormData) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const mounted = useIsMounted();
   const reduce = useReducedMotion();
   const [, startTransition] = useTransition();
@@ -62,6 +77,74 @@ export function MobileNav({ navItems, users, activeUserId, setActiveUserAction }
       fd.append("user_id", userId ?? "");
       await setActiveUserAction(fd);
     });
+  }
+
+  function toggleDrawer() {
+    if (!isOpen) setExpandedGroups({});
+    setIsOpen((open) => !open);
+  }
+
+  function isGroupExpanded(entry: MobileNavGroup) {
+    const override = expandedGroups[entry.label];
+    if (override !== undefined) return override;
+    return entry.items.some((item) => isActivePath(pathname, item.href));
+  }
+
+  function toggleGroup(entry: MobileNavGroup) {
+    const expanded = isGroupExpanded(entry);
+    setExpandedGroups((prev) => ({ ...prev, [entry.label]: !expanded }));
+  }
+
+  function renderLink(item: MobileNavLink, nested = false) {
+    const active = isActivePath(pathname, item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={`flex items-center gap-3 rounded-lg transition-colors duration-200 active:scale-[0.98] ${
+          nested ? "px-3 py-2.5 text-sm" : "px-3 py-3"
+        } ${
+          active
+            ? "text-primary bg-primary/10 hover:bg-primary/15"
+            : "text-muted-foreground hover:text-foreground hover:bg-accent"
+        }`}
+        onClick={() => setIsOpen(false)}
+      >
+        <NavIcon name={item.icon} className={item.color} />
+        <span className="font-medium">{item.label}</span>
+      </Link>
+    );
+  }
+
+  function renderGroup(entry: MobileNavGroup, index: number) {
+    const expanded = isGroupExpanded(entry);
+    const panelId = `mobile-nav-group-${index}`;
+
+    return (
+      <div key={entry.label} className="flex flex-col">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => toggleGroup(entry)}
+          className="flex items-center gap-3 px-3 py-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200 active:scale-[0.98]"
+        >
+          <NavIcon name={entry.icon} className={entry.color} />
+          <span className="font-medium">{entry.label}</span>
+          <Icon
+            name="chevronDown"
+            size="sm"
+            className={`ml-auto opacity-60 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
+        {expanded && (
+          <div id={panelId} className="mt-1 ml-4 flex flex-col gap-1 border-l border-border/40 pl-3">
+            {entry.items.map((item) => renderLink(item, true))}
+          </div>
+        )}
+      </div>
+    );
   }
 
   const overlay = (
@@ -101,17 +184,9 @@ export function MobileNav({ navItems, users, activeUserId, setActiveUserAction }
           </div>
 
           <nav className="flex flex-col gap-1 p-3 flex-1 overflow-y-auto overscroll-contain stagger-children">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-3 px-3 py-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-200 active:scale-[0.98]"
-                onClick={() => setIsOpen(false)}
-              >
-                <NavIcon name={item.icon} className={item.color} />
-                <span className="font-medium">{item.label}</span>
-              </Link>
-            ))}
+            {entries.map((entry, index) =>
+              "items" in entry ? renderGroup(entry, index) : renderLink(entry)
+            )}
 
             <div className="border-t border-border/40 mt-2 pt-2 space-y-1">
               {users.length > 0 && (
@@ -171,7 +246,7 @@ export function MobileNav({ navItems, users, activeUserId, setActiveUserAction }
       {/* Hamburger button — reste dans le header */}
       <button
         className="md:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggleDrawer}
         aria-label={isOpen ? t("nav.closeMenu") : t("nav.openMenu")}
         aria-expanded={isOpen}
       >

@@ -11,7 +11,7 @@ import { NavLink } from "@/app/components/NavLink";
 import { NavDropdown } from "@/app/components/NavDropdown";
 import type { IconName } from "@/app/components/ui/Icon";
 import { LogoutButton } from "@/app/components/LogoutButton";
-import { MobileNav } from "@/app/components/MobileNav";
+import { MobileNav, type MobileNavEntry } from "@/app/components/MobileNav";
 import { MotionReveal } from "@/app/components/MotionReveal";
 import { RouteTransition } from "@/app/components/RouteTransition";
 import { ScrollProgress } from "@/app/components/motion";
@@ -172,24 +172,29 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               <LogoutButton />
             </div>
             <MobileNav
-              navItems={[
+              entries={[
                 { href: "/", label: t("nav.dashboard"), icon: "dashboard" },
-                ...navEntries.flatMap((entry) =>
+                ...navEntries.map((entry): MobileNavEntry =>
                   "children" in entry
-                    ? entry.children.map((child) => ({
-                        href: child.href,
-                        label: t(child.labelKey),
-                        icon: child.icon,
-                        color: child.color,
-                      }))
-                    : [{
+                    ? {
+                        label: t(entry.labelKey),
+                        icon: entry.icon,
+                        color: entry.color,
+                        items: entry.children.map((child) => ({
+                          href: child.href,
+                          label: t(child.labelKey),
+                          icon: child.icon,
+                          color: child.color,
+                        })),
+                      }
+                    : {
                         href: entry.href,
                         label: t(entry.labelKey),
                         icon: entry.icon,
                         color: entry.color,
-                      }]
+                      }
                 ),
-                { href: "/settings", label: t("nav.settings"), icon: "settings" as const },
+                { href: "/settings", label: t("nav.settings"), icon: "settings" },
               ]}
               users={users}
               activeUserId={activeUserId}
