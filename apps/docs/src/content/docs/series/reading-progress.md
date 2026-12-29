@@ -93,11 +93,14 @@ reste à lire).
 La page **Progression** (menu principal) affiche une vue transversale par utilisateur :
 
 - **choix du lecteur** en haut de page, avec son nombre de livres lus et en cours
+- **Mon année** : un récapitulatif animé de l'année choisie (année en cours par défaut, sélecteur pour les années précédentes) — livres lus, pages, jours actifs et meilleure série de jours consécutifs, séries terminées, graphique des douze mois, affiches des séries les plus appréciées (notées en premier, avec la note et un badge « Coup de cœur » pour la mieux notée), genres et auteurs les plus lus
 - **En ce moment** : les dernières lectures en cours, avec le tome, la page et la date de lecture
 - **séries** commencées ou terminées, filtrables par **En cours**, **À jour** ou **Toutes**, avec une recherche par nom (sans tenir compte des accents) et un tri par **Récents** (ordre par défaut) ou par **Note** (décroissante, séries non notées en dernier). Les hors-séries non lus n'empêchent pas une série d'être « À jour »
 - **un segment par tome** : lu, en cours (rempli selon la page atteinte) ou non lu. Au-delà de 30 tomes, une barre unique les remplace
 - vue dépliable par série : en cliquant une série, les tomes s'affichent avec couverture et état de lecture. Au-delà de 16 tomes, seuls ceux autour du tome en cours apparaissent, avec un bouton pour tous les afficher
 - onglet **Historique** : les 30 derniers tomes lus, regroupés par période puis par série
+
+Le récapitulatif **Mon année** est alimenté par l'API admin `GET /admin/reading-overview/{user_id}/year?year=AAAA` (année calendaire UTC, année en cours par défaut ; réponse `404` pour un lecteur inconnu, `400` hors 1900–9999). Les livres comptés sont ceux au statut `read` dont la dernière lecture tombe dans l'année ; une série est considérée terminée dans l'année quand tous ses tomes requis sont lus et que le dernier l'a été cette année-là.
 
 Le menu **Plus d'options** (icône ⋯) permet :
 

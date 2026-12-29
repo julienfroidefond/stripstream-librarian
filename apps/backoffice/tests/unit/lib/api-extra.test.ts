@@ -43,6 +43,7 @@ import {
   getReadingOverview,
   getReadingOverviewHistory,
   getReadingOverviewSeriesBooks,
+  getReadingOverviewYear,
   getReadingStatusLink,
   getReadingStatusMatchReport,
   getReadingStatusMatchResults,
@@ -504,6 +505,13 @@ describe("archive and reading overview", () => {
     expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u1/series-books?series_id=s%201", method: "GET" });
     await getReadingOverviewSeriesBooks("u1", null);
     expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u1/series-books", method: "GET" });
+  });
+
+  it("fetches the yearly recap of a reader", async () => {
+    await getReadingOverviewYear("u 1", 2024);
+    expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u%201/year?year=2024", method: "GET" });
+    await getReadingOverviewYear("u1");
+    expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u1/year", method: "GET" });
   });
 });
 

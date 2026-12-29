@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReadingOverview } from "@/app/components/ReadingOverview";
 import type { UserReadingOverviewDto } from "@/lib/api";
+import { READING_YEAR } from "../fixtures/readingYear";
 
 const TODAY = "2024-01-10";
 const fetchMock = vi.fn();
@@ -139,7 +140,7 @@ const showAllSeries = () => press(/filterAll/);
 describe("ReadingOverview", () => {
   it("renders the selected user's overview and expands series volumes", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
@@ -189,7 +190,7 @@ describe("ReadingOverview", () => {
 
   it("switches the series statuses between list and grid views", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     expect(screen.getByTestId("series-list")).toBeInTheDocument();
     expect(screen.queryByTestId("series-grid")).not.toBeInTheDocument();
@@ -212,7 +213,7 @@ describe("ReadingOverview", () => {
 
   it("restores the persisted series view from localStorage", async () => {
     window.localStorage.setItem("stripstream:reading-overview:series-view", "grid");
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     expect(await screen.findByTestId("series-grid")).toBeInTheDocument();
     expect(screen.queryByTestId("series-list")).not.toBeInTheDocument();
@@ -221,7 +222,7 @@ describe("ReadingOverview", () => {
   it("hydrates the server-rendered list then applies the persisted grid view", async () => {
     window.localStorage.setItem("stripstream:reading-overview:series-view", "grid");
 
-    const html = renderToString(<ReadingOverview today={TODAY} initialData={overview} />);
+    const html = renderToString(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
     expect(html).toContain('data-testid="series-list"');
     expect(html).not.toContain('data-testid="series-grid"');
 
@@ -237,7 +238,7 @@ describe("ReadingOverview", () => {
 
     try {
       await act(async () => {
-        root = hydrateRoot(container, <ReadingOverview today={TODAY} initialData={overview} />);
+        root = hydrateRoot(container, <ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
       });
 
       await waitFor(() => {
@@ -268,7 +269,7 @@ describe("ReadingOverview", () => {
       volumes: [],
     }));
     render(
-      <ReadingOverview today={TODAY} initialData={[{ ...overview[1], series_progress: series }]} />,
+      <ReadingOverview today={TODAY} initialData={[{ ...overview[1], series_progress: series }]} initialYear={READING_YEAR} />,
     );
 
     expect(screen.getByText("Series 11")).toBeInTheDocument();
@@ -283,7 +284,7 @@ describe("ReadingOverview", () => {
 
   it("dims unread volumes and keeps read/reading markers", async () => {
     mockSeriesBooks();
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("V3")).toBeInTheDocument();
@@ -294,7 +295,7 @@ describe("ReadingOverview", () => {
   });
 
   it("applies the shared reveal and stagger animations", () => {
-    const { container } = render(<ReadingOverview today={TODAY} initialData={overview} />);
+    const { container } = render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     expect(container.querySelectorAll("[data-reveal]")).toHaveLength(2);
     expect(container.querySelector(".stagger-deal")).not.toBeNull();
@@ -302,14 +303,14 @@ describe("ReadingOverview", () => {
 
   it("shows an error when series books fail to load", async () => {
     fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("settings.readingOverview.loadError")).toBeInTheDocument();
   });
 
   it("shows an empty state when there is no activity", () => {
-    render(<ReadingOverview today={TODAY} initialData={[]} />);
+    render(<ReadingOverview today={TODAY} initialData={[]} initialYear={READING_YEAR} />);
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
   });
 
@@ -319,7 +320,7 @@ describe("ReadingOverview", () => {
       { ...overview[0].series_progress[0], series_id: "s2", series_name: "Unrated", user_rating: null },
       { ...overview[0].series_progress[0], series_id: "s3", series_name: "High", user_rating: 9 },
     ];
-    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} />);
+    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} initialYear={READING_YEAR} />);
     showAllSeries();
 
     expect(screen.getByTitle("settings.readingOverview.myRating: 9/10")).toBeInTheDocument();
@@ -352,7 +353,7 @@ describe("ReadingOverview", () => {
       });
 
     try {
-      render(<ReadingOverview today={TODAY} initialData={overview} />);
+      render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
       chooseInMenu("settings.readingOverview.exportMarkdown");
 
@@ -379,7 +380,7 @@ describe("ReadingOverview", () => {
       { ...base, series_id: "s1", series_name: "Élan", books_read: 1, books_total: 3 },
       { ...base, series_id: "s2", series_name: "Finished", books_read: 3, books_reading: 0, volumes: [] },
     ];
-    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} />);
+    render(<ReadingOverview today={TODAY} initialData={[{ ...overview[0], series_progress: series }]} initialYear={READING_YEAR} />);
 
     expect(screen.getByText("Élan")).toBeInTheDocument();
     expect(screen.queryByText("Finished")).not.toBeInTheDocument();
@@ -413,6 +414,7 @@ describe("ReadingOverview", () => {
             ],
           },
         ]}
+        initialYear={READING_YEAR}
       />,
     );
 
@@ -422,7 +424,7 @@ describe("ReadingOverview", () => {
   });
 
   it("moves the finished books to the history panel", () => {
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
     expect(screen.queryByText("R2")).not.toBeInTheDocument();
 
     press("settings.readingOverview.history");
@@ -473,7 +475,7 @@ describe("ReadingOverview", () => {
         limit: 30,
       }),
     });
-    render(<ReadingOverview today={TODAY} initialData={[user]} />);
+    render(<ReadingOverview today={TODAY} initialData={[user]} initialYear={READING_YEAR} />);
 
     press("settings.readingOverview.history");
     expect(screen.queryByText("R2")).not.toBeInTheDocument();
@@ -498,7 +500,7 @@ describe("ReadingOverview", () => {
       recently_read_total: 3,
     };
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
-    render(<ReadingOverview today={TODAY} initialData={[user]} />);
+    render(<ReadingOverview today={TODAY} initialData={[user]} initialYear={READING_YEAR} />);
 
     press("settings.readingOverview.history");
     fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.loadMore" }));
@@ -518,7 +520,7 @@ describe("ReadingOverview", () => {
         status: i < 20 ? "read" : "unread",
       })),
     );
-    render(<ReadingOverview today={TODAY} initialData={overview} />);
+    render(<ReadingOverview today={TODAY} initialData={overview} initialYear={READING_YEAR} />);
 
     fireEvent.click(screen.getByText("Serie1"));
     expect(await screen.findByText("Vol 21")).toBeInTheDocument();
@@ -531,7 +533,7 @@ describe("ReadingOverview", () => {
   });
 
   it("shows only the selected reader without the picker when a reader is active", () => {
-    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="u2" />);
+    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="u2" initialYear={READING_YEAR} />);
 
     expect(screen.getByText("Bob")).toBeInTheDocument();
     expect(screen.queryByText("Alice")).not.toBeInTheDocument();
@@ -539,7 +541,7 @@ describe("ReadingOverview", () => {
   });
 
   it("shows no activity when the active reader has no overview entry", () => {
-    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="missing" />);
+    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="missing" initialYear={READING_YEAR} />);
 
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();

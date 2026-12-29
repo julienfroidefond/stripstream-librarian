@@ -1,8 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { READING_YEAR } from "../../fixtures/readingYear";
 
 const api = vi.hoisted(() => ({
   getReadingOverview: vi.fn(),
+  getReadingOverviewYear: vi.fn(),
   getBookCoverUrl: vi.fn((bookId: string) => `/covers/${bookId}.webp`),
 }));
 const activeUser = vi.hoisted(() => ({ getActiveUser: vi.fn() }));
@@ -43,23 +46,33 @@ const overview = [
   },
 ];
 
+const currentYear = new Date().getUTCFullYear();
+const fetchMock = vi.fn();
+
 beforeEach(() => {
   api.getReadingOverview.mockReset();
+  api.getReadingOverviewYear.mockReset().mockResolvedValue(READING_YEAR);
   api.getBookCoverUrl.mockClear();
   activeUser.getActiveUser.mockReset().mockResolvedValue({ userId: null, hasActiveUser: false });
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
   window.localStorage.clear();
 });
 
 describe("ProgressPage", () => {
-  it("renders the server-fetched overview in the initial markup", async () => {
+  it("renders the server-fetched overview and yearly recap in the initial markup", async () => {
     api.getReadingOverview.mockResolvedValue(overview);
 
     render(await ProgressPage());
 
     expect(api.getReadingOverview).toHaveBeenCalledTimes(1);
+    expect(api.getReadingOverviewYear).toHaveBeenCalledWith("u1", currentYear);
     expect(screen.getByText("nav.progress")).toBeInTheDocument();
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Series1")).toBeInTheDocument();
+    expect(screen.getByTestId("my-year")).toBeInTheDocument();
+    expect(screen.getByText("Frieren")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText("Chargement…")).not.toBeInTheDocument();
   });
 
@@ -69,9 +82,10 @@ describe("ProgressPage", () => {
     render(await ProgressPage());
 
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
+    expect(api.getReadingOverviewYear).not.toHaveBeenCalled();
   });
 
-  it("locks the overview to the selected reader", async () => {
+  it("locks the overview and the yearly recap to the selected reader", async () => {
     activeUser.getActiveUser.mockResolvedValue({ userId: "u1", hasActiveUser: true });
     api.getReadingOverview.mockResolvedValue([
       ...overview,
@@ -80,14 +94,32 @@ describe("ProgressPage", () => {
 
     render(await ProgressPage());
 
+    expect(api.getReadingOverviewYear).toHaveBeenCalledWith("u1", currentYear);
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.queryByText("Bob")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it("keeps the overview when the yearly recap prefetch fails and lets the client retry", async () => {
+    api.getReadingOverview.mockResolvedValue(overview);
+    api.getReadingOverviewYear.mockRejectedValue(new Error("recap down"));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => READING_YEAR });
+
+    render(await ProgressPage());
+
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "settings.readingOverview.myYearLoading" })).toBeInTheDocument();
+    expect(await screen.findByText("Frieren")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/reading-overview/u1/year?year=${currentYear}`,
+      expect.objectContaining({ method: "GET" }),
+    );
   });
 
   it("propagates server fetch failures to the error boundary", async () => {
     api.getReadingOverview.mockRejectedValue(new Error("api down"));
 
     await expect(ProgressPage()).rejects.toThrow("api down");
+    await waitFor(() => expect(api.getReadingOverviewYear).not.toHaveBeenCalled());
   });
 });

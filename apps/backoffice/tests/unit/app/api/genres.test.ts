@@ -22,6 +22,7 @@ import { GET as browseGenres } from "@/app/api/genres/browse/route";
 import { GET as readingOverview } from "@/app/api/reading-overview/route";
 import { GET as readingOverviewHistory } from "@/app/api/reading-overview/[userId]/history/route";
 import { GET as readingOverviewSeriesBooks } from "@/app/api/reading-overview/[userId]/series-books/route";
+import { GET as readingOverviewYear } from "@/app/api/reading-overview/[userId]/year/route";
 
 const mockApi = vi.mocked(apiFetch);
 
@@ -122,5 +123,14 @@ describe("/api/genres", () => {
       routeCtx({ userId: "u1" }),
     );
     expect(mockApi).toHaveBeenCalledWith("/admin/reading-overview/u1/history?page=2&limit=30");
+  });
+
+  it("GET reading-overview year forwards user and query", async () => {
+    mockApi.mockResolvedValue({ year: 2024 });
+    await readingOverviewYear(
+      jsonRequest("/api/reading-overview/u1/year?year=2024"),
+      routeCtx({ userId: "u1" }),
+    );
+    expect(mockApi).toHaveBeenCalledWith("/admin/reading-overview/u1/year?year=2024");
   });
 });

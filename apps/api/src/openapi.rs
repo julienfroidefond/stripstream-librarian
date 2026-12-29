@@ -187,6 +187,7 @@ pub struct ClientApiDoc;
         crate::stats::get_reading_overview,
         crate::stats::get_reading_overview_history,
         crate::stats::get_reading_overview_series_books,
+        crate::stats::get_reading_overview_year,
         // Libraries
         crate::libraries::list_libraries,
         crate::libraries::create_library,

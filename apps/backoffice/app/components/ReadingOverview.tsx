@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { ActionsMenu, ActionsMenuItem, Icon, SearchInput } from "@/app/components/ui";
-import type { UserReadingOverviewDto } from "@/lib/api";
+import type { UserReadingOverviewDto, UserReadingYearDto } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n/context";
 import {
   buildReadingOverviewMarkdown,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/progress/markdown";
 import { filterReadingSeries, isSeriesDone, type SeriesFilter } from "@/lib/progress/overview";
 import { CurrentReads } from "./reading-overview/CurrentReads";
+import { MyYear } from "./reading-overview/MyYear";
 import { ReadingHistory } from "./reading-overview/ReadingHistory";
 import { SeriesList } from "./reading-overview/SeriesList";
 import { useSeriesView } from "./reading-overview/useSeriesView";
@@ -117,7 +118,15 @@ function PanelPicker({
   );
 }
 
-function UserOverview({ user, today }: { user: UserReadingOverviewDto; today: string }) {
+function UserOverview({
+  user,
+  today,
+  initialYear,
+}: {
+  user: UserReadingOverviewDto;
+  today: string;
+  initialYear: UserReadingYearDto | null;
+}) {
   const { t, locale } = useTranslation();
   const [view, setView] = useSeriesView();
   const [sort, setSort] = useState<SeriesSort>("recent");
@@ -139,6 +148,7 @@ function UserOverview({ user, today }: { user: UserReadingOverviewDto; today: st
 
   return (
     <div className="space-y-9">
+      <MyYear user={user} today={today} initialYear={initialYear} />
       <CurrentReads books={user.currently_reading} today={today} />
 
       <section data-reveal>
@@ -206,11 +216,19 @@ interface ReadingOverviewProps {
   activeUserId?: string | null;
   /** Server date (`YYYY-MM-DD`): relative dates must match between SSR and hydration. */
   today: string;
+  /** SSR recap of the current UTC year for the initially selected reader (`null` when prefetch failed). */
+  initialYear?: UserReadingYearDto | null;
   /** Page title, laid out above the reader picker. */
   heading?: ReactNode;
 }
 
-export function ReadingOverview({ initialData, activeUserId = null, today, heading }: ReadingOverviewProps) {
+export function ReadingOverview({
+  initialData,
+  activeUserId = null,
+  today,
+  initialYear = null,
+  heading,
+}: ReadingOverviewProps) {
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -242,7 +260,12 @@ export function ReadingOverview({ initialData, activeUserId = null, today, headi
           </div>
         )}
       </header>
-      <UserOverview key={selected.user_id} user={selected} today={today} />
+      <UserOverview
+        key={selected.user_id}
+        user={selected}
+        today={today}
+        initialYear={selected.user_id === users[0].user_id ? initialYear : null}
+      />
     </>
   );
 }

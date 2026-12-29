@@ -4,6 +4,8 @@ import { Skeleton } from "@/app/components/ui";
 const USER_TABS = 3;
 const CURRENT_READS = 7;
 const SERIES_ROWS = 6;
+const MY_YEAR_STATS = 4;
+const MY_YEAR_POSTERS = 4;
 
 export default async function ProgressLoading() {
   const { t } = await getServerTranslations();
@@ -20,6 +22,21 @@ export default async function ProgressLoading() {
         <div data-testid="loading-user-tabs" className="flex gap-8 overflow-hidden border-b border-border pb-4 sm:gap-12">
           {Array.from({ length: USER_TABS }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-44 shrink-0 rounded-lg" />
+          ))}
+        </div>
+      </div>
+
+      <div data-testid="loading-my-year" className="mb-9 rounded-3xl border border-border p-5 sm:p-7">
+        <Skeleton className="h-10 w-40" />
+        <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: MY_YEAR_STATS }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="mt-5 h-52 rounded-2xl" />
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: MY_YEAR_POSTERS }).map((_, i) => (
+            <Skeleton key={i} className="aspect-[2/3] rounded-xl" />
           ))}
         </div>
       </div>

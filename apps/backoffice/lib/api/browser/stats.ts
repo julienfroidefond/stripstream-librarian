@@ -4,6 +4,7 @@ import type { StatsResponse } from "../stats";
 import type {
   UserReadingOverviewHistoryPageDto,
   UserReadingOverviewSeriesBookDto,
+  UserReadingYearDto,
 } from "../users";
 import { browserFetch, withQuery } from "./transport";
 
@@ -36,6 +37,12 @@ export const statsApi = {
       withQuery(`/api/reading-overview/${encodeURIComponent(userId)}/series-books`, {
         series_id: seriesId,
       })
+    );
+  },
+
+  readingOverviewYear(userId: string, year?: number): Promise<UserReadingYearDto> {
+    return browserFetch<UserReadingYearDto>(
+      withQuery(`/api/reading-overview/${encodeURIComponent(userId)}/year`, { year })
     );
   },
 };
