@@ -9,6 +9,9 @@ use super::{
 
 const BASE_URL: &str = "https://www.bdphile.fr";
 
+/// Origin serving BDphile cover thumbnails (`data/cover-…` paths).
+const COVER_BASE: &str = "https://static.bdphile.fr/";
+
 pub struct BdphileProvider;
 
 #[async_trait::async_trait]
@@ -59,6 +62,17 @@ fn clean_title(value: &str) -> String {
         Some(open) if trimmed.ends_with(')') => trimmed[..open].trim().to_string(),
         _ => trimmed.to_string(),
     }
+}
+
+/// Discovery list titles mark one-shots with a trailing ` (One-shot)`. Strip
+/// only that marker: other parentheticals (`(Bess)`, `(Calmann-Lévy)`, …) are
+/// part of the series title and must stay.
+fn strip_oneshot_suffix(value: &str) -> String {
+    let trimmed = value.trim();
+    trimmed
+        .strip_suffix(" (One-shot)")
+        .map(|title| title.trim_end().to_string())
+        .unwrap_or_else(|| trimmed.to_string())
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -520,6 +534,196 @@ async fn fetch_album(
         out.insert("authors".into(), authors);
     }
     Ok(out)
+}
+
+// ─── Discovery lists ────────────────────────────────────────────────────────
+
+/// Fetch a BDphile discovery ranking list (`bdphile_best_albums`,
+/// `bdphile_popular_albums`, `bdphile_buzz`) as discovery candidates.
+pub async fn fetch_trending(source: &str, limit: usize) -> Result<Vec<SeriesCandidate>, String> {
+    fetch_trending_impl(BASE_URL, source, limit).await
+}
+
+async fn fetch_trending_impl(
+    base: &str,
+    source: &str,
+    limit: usize,
+) -> Result<Vec<SeriesCandidate>, String> {
+    let path = match source {
+        "bdphile_best_albums" => "/guide/albums-les-mieux-notes/",
+        "bdphile_popular_albums" => "/guide/albums-populaires-du-moment/",
+        "bdphile_buzz" => "/buzz/",
+        _ => return Err(format!("unknown BDphile discovery source: {source}")),
+    };
+    let client = scraping::shared_client(20, "BDphile")?;
+    let url = format!("{}{}", base.trim_end_matches('/'), path);
+    let body = scraping::get_html(&client, &url, "BDphile").await?;
+    let doc = Html::parse_document(&body);
+    Ok(if source == "bdphile_buzz" {
+        parse_buzz_candidates(&doc, base, limit)
+    } else {
+        parse_album_list_candidates(&doc, base, limit)
+    })
+}
+
+fn discovery_candidate(
+    rank: usize,
+    external_id: String,
+    title: String,
+    cover_url: Option<String>,
+    external_url: Option<String>,
+    rating: Option<f64>,
+    rating_count: i64,
+) -> SeriesCandidate {
+    SeriesCandidate {
+        external_id,
+        title,
+        authors: vec![],
+        description: None,
+        publishers: vec![],
+        start_year: None,
+        total_volumes: None,
+        cover_url: cover_url.clone(),
+        external_url,
+        score: Score::ranked(rank, 0.01),
+        metadata_json: serde_json::json!({
+            "provider": "bdphile",
+            "cover_url": cover_url,
+            "rating": rating,
+            "rating_scale": 5.0_f64,
+            "rating_count": rating_count,
+        }),
+    }
+}
+
+/// Parse the album ranking pages (`/guide/albums-…`): one compact block per
+/// album, grouped into series by first appearance.
+fn parse_album_list_candidates(doc: &Html, base: &str, limit: usize) -> Vec<SeriesCandidate> {
+    let card_sel = Selector::parse("div.albumBlocCompact").unwrap();
+    let cover_sel = Selector::parse("a.xs-square-cover img[src]").unwrap();
+    let series_sel = Selector::parse("h3.h-series a[href*='/series/']").unwrap();
+    let rating_sel = Selector::parse(".album-stats div").unwrap();
+    let votes_sel = Selector::parse(".stats-details .flaticon-rate").unwrap();
+
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for card in doc.select(&card_sel) {
+        if out.len() >= limit {
+            break;
+        }
+        let Some(link) = card.select(&series_sel).next() else {
+            continue;
+        };
+        let Some(href) = link.value().attr("href") else {
+            continue;
+        };
+        let external_url = absolute(base, href);
+        let Some(external_id) = title_slug(&external_url) else {
+            continue;
+        };
+        if external_id.is_empty() || !seen.insert(external_id.clone()) {
+            continue;
+        }
+        let title = strip_oneshot_suffix(&text(link));
+        if title.is_empty() {
+            continue;
+        }
+        let cover_url = card
+            .select(&cover_sel)
+            .next()
+            .and_then(|img| img.value().attr("src"))
+            .map(str::trim)
+            .filter(|src| !src.is_empty())
+            .map(|src| absolute(COVER_BASE, src));
+        let rating = card
+            .select(&rating_sel)
+            .find_map(|div| parse_rating_over_five(&text(div)));
+        let rating_count = card
+            .select(&votes_sel)
+            .next()
+            .map(text)
+            .and_then(|value| value.split_whitespace().next()?.parse().ok())
+            .unwrap_or(0);
+        out.push(discovery_candidate(
+            out.len(),
+            external_id,
+            title,
+            cover_url,
+            Some(external_url),
+            rating,
+            rating_count,
+        ));
+    }
+    out
+}
+
+/// Parse `/buzz/`. Ranks 1–20 carry a cover, a `/ 5` rating and a vote count;
+/// ranks 21–50 only show a row of `StarOver.gif` stars (no cover, no votes).
+fn parse_buzz_candidates(doc: &Html, base: &str, limit: usize) -> Vec<SeriesCandidate> {
+    let card_sel = Selector::parse("#buzz > div").unwrap();
+    let series_sel = Selector::parse("h2 a[href*='/series/']").unwrap();
+    let cover_sel = Selector::parse("a[href*='/album/'] img[src*='cover-']").unwrap();
+    let rating_sel = Selector::parse(".album-stats div").unwrap();
+    let votes_sel = Selector::parse(".stats-details .flaticon-rate").unwrap();
+    let rate_sel = Selector::parse(".rate").unwrap();
+    let star_sel = Selector::parse("img[src*='StarOver.gif']").unwrap();
+
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for card in doc.select(&card_sel) {
+        if out.len() >= limit {
+            break;
+        }
+        let Some(link) = card.select(&series_sel).next() else {
+            continue;
+        };
+        let Some(href) = link.value().attr("href") else {
+            continue;
+        };
+        let external_url = absolute(base, href);
+        let Some(external_id) = title_slug(&external_url) else {
+            continue;
+        };
+        if external_id.is_empty() || !seen.insert(external_id.clone()) {
+            continue;
+        }
+        let title = strip_oneshot_suffix(&text(link));
+        if title.is_empty() {
+            continue;
+        }
+        let (rating, rating_count, cover_url) = if let Some(rate) = card.select(&rate_sel).next() {
+            let stars = rate.select(&star_sel).count() as f64;
+            (Some(stars), 0, None)
+        } else {
+            let rating = card
+                .select(&rating_sel)
+                .find_map(|div| parse_rating_over_five(&text(div)));
+            let rating_count = card
+                .select(&votes_sel)
+                .next()
+                .map(text)
+                .and_then(|value| value.split_whitespace().next()?.parse().ok())
+                .unwrap_or(0);
+            let cover_url = card
+                .select(&cover_sel)
+                .next()
+                .and_then(|img| img.value().attr("src"))
+                .map(str::trim)
+                .filter(|src| !src.is_empty())
+                .map(|src| absolute(COVER_BASE, src));
+            (rating, rating_count, cover_url)
+        };
+        out.push(discovery_candidate(
+            out.len(),
+            external_id,
+            title,
+            cover_url,
+            Some(external_url),
+            rating,
+            rating_count,
+        ));
+    }
+    out
 }
 
 #[cfg(test)]
