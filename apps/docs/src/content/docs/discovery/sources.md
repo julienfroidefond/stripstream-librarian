@@ -13,8 +13,6 @@ La page **Découverte** vous permet de parcourir des listes de séries populaire
 | **Nouveautés Manga** | Mangas récents triés par popularité |
 | **Meilleures BD** | BD les mieux notées |
 | **Meilleurs Manga** | Mangas les mieux notés |
-| **SensCritique Top BD** | Classement BD de SensCritique |
-| **SensCritique Top Manga** | Classement manga de SensCritique |
 | **AniList** | Mangas en tendance sur AniList |
 | **Prowlarr** | Releases récentes disponibles sur vos indexeurs |
 | **Recommandations** | Séries de votre bibliothèque à découvrir selon vos lectures |
@@ -38,15 +36,14 @@ L'onglet **Recommandations** propose des séries de votre bibliothèque que vous
 :::note[Détails techniques]
 **Sources** :
 - Nouveautés / Meilleures : SensCritique `productsByRelease` (popularité ou note)
-- Tops SensCritique : requêtes `top` et `poll`
 - AniList : trending manga
 - Prowlarr : releases individuelles (titre, catégorie, indexer, seeders)
 
 **Durées de cache** :
 | Type de liste | Durée |
 |---------------|-------|
-| Top / poll | Infini (invalidation manuelle via bouton refresh) |
-| Trending / best | 24 heures |
+| Nouveautés / Meilleures SensCritique | 24 heures |
+| AniList | 10 ans (invalidation manuelle via bouton refresh) |
 | Prowlarr | 7 jours |
 
 **Filtrage** : les séries déjà possédées sont filtrées côté serveur. Les suggestions masquées sont filtrées par `(provider, external_id)` et persistent entre les sessions.

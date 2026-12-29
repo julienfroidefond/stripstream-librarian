@@ -6,6 +6,11 @@ import { Icon } from "@/app/components/ui";
 import { JacketGrid } from "@/app/components/motion/JacketGrid";
 import { useTranslation } from "@/lib/i18n/context";
 import { browserApi } from "@/lib/api/browser";
+import {
+  DISCOVERY_PERIODS,
+  DISCOVERY_PROVIDERS,
+  resolveDiscoveryProvider,
+} from "@/lib/discovery/providers";
 import type { DiscoverySuggestion } from "../page";
 import { DiscoveryCard } from "./DiscoveryCard";
 import { ProwlarrDiscoveryList } from "./ProwlarrDiscoveryList";
@@ -18,22 +23,6 @@ interface Library {
 }
 
 type TabId = "trending" | "prowlarr" | "wishlist";
-
-const PROVIDERS = [
-  { id: "sc_trending_bd", label: "Nouveautés BD", description: "", hasPeriod: true },
-  { id: "sc_trending_manga", label: "Nouveautés Manga", description: "", hasPeriod: true },
-  { id: "sc_best_bd", label: "Meilleures BD", description: "", hasPeriod: true },
-  { id: "sc_best_manga", label: "Meilleurs Manga", description: "", hasPeriod: true },
-  { id: "senscritique_bd", label: "SensCritique", description: "Top BD", hasPeriod: false },
-  { id: "senscritique", label: "SensCritique", description: "Top Manga", hasPeriod: false },
-  { id: "anilist", label: "AniList", description: "Top Manga", hasPeriod: false },
-];
-
-const PERIODS = [
-  { id: "month", label: "Mois" },
-  { id: "year", label: "Année" },
-  { id: "all", label: "Tous les temps" },
-];
 
 export function DiscoveryGrid({
   initialSuggestions,
@@ -51,12 +40,14 @@ export function DiscoveryGrid({
   const searchParams = useSearchParams();
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
-  const [activeProvider, setActiveProvider] = useState(searchParams.get("provider") || initialProvider);
+  const [activeProvider, setActiveProvider] = useState(
+    resolveDiscoveryProvider(searchParams.get("provider") || initialProvider)
+  );
   const [activeTab, setActiveTab] = useState<TabId>((searchParams.get("tab") as TabId) || "trending");
   const [activePeriod, setActivePeriod] = useState("month");
   const [loading, setLoading] = useState(false);
 
-  const activeProviderDef = PROVIDERS.find((p) => p.id === activeProvider);
+  const activeProviderDef = DISCOVERY_PROVIDERS.find((p) => p.id === activeProvider);
 
   function updateUrl(tab: TabId, provider?: string) {
     const params = new URLSearchParams();
@@ -70,7 +61,7 @@ export function DiscoveryGrid({
   const fetchData = useCallback(async (providerId: string, period?: string, nocache = false) => {
     setLoading(true);
     setAddedIds(new Set());
-    const provDef = PROVIDERS.find((p) => p.id === providerId);
+    const provDef = DISCOVERY_PROVIDERS.find((p) => p.id === providerId);
     try {
       setSuggestions(
         await browserApi.discovery.trending(providerId, {
@@ -90,7 +81,7 @@ export function DiscoveryGrid({
     setActiveProvider(providerId);
     setActiveTab("trending");
     updateUrl("trending", providerId);
-    const provDef = PROVIDERS.find((p) => p.id === providerId);
+    const provDef = DISCOVERY_PROVIDERS.find((p) => p.id === providerId);
     const period = provDef?.hasPeriod ? activePeriod : undefined;
     fetchData(providerId, period);
   }
@@ -229,7 +220,7 @@ export function DiscoveryGrid({
         <>
           {/* Provider selector */}
           <div className="flex flex-wrap gap-2">
-            {PROVIDERS.map((p) => (
+            {DISCOVERY_PROVIDERS.map((p) => (
               <button
                 key={p.id}
                 onClick={() => handleProviderClick(p.id)}
@@ -251,7 +242,7 @@ export function DiscoveryGrid({
           {/* Period sub-filter for trending providers */}
           {activeProviderDef?.hasPeriod && (
             <div className="flex items-center gap-1.5">
-              {PERIODS.map((p) => (
+              {DISCOVERY_PERIODS.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => handlePeriodClick(p.id)}

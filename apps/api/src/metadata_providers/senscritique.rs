@@ -7,7 +7,6 @@ use super::scoring::{self, Score};
 use super::{BookCandidate, MetadataProvider, ProviderConfig, ProviderError, SeriesCandidate};
 
 const GRAPHQL_URL: &str = "https://apollo.senscritique.com/";
-const POLL_ID_MANGA: i64 = 192836;
 
 /// SensCritique rejects non-browser user-agents, so spoof a real browser.
 const BROWSER_USER_AGENT: &str =
@@ -684,50 +683,6 @@ async fn fetch_single_book(
 }
 
 // ─── Discovery functions (used by discovery.rs) ─────────────────────────────
-
-/// Fetch the SensCritique "meilleurs mangas" top list via GraphQL.
-pub async fn fetch_top_mangas(limit: usize) -> Result<Vec<SeriesCandidate>, String> {
-    let query = serde_json::json!({
-        "query": "{ poll(id: POLL_ID, limit: LIMIT, offset: 0) { products { id title url medias { picture } authors { name } dateRelease rating synopsis franchises { id label } } } }"
-            .replace("POLL_ID", &POLL_ID_MANGA.to_string())
-            .replace("LIMIT", &limit.to_string()),
-    });
-
-    let client = build_client()?;
-    let data = graphql_request(&client, &query)
-        .await
-        .map_err(|e| e.message().to_string())?;
-
-    let items = data
-        .pointer("/data/poll/products")
-        .and_then(|v| v.as_array())
-        .ok_or("SensCritique: missing poll products in GraphQL response")?;
-
-    // Tops already return series-level products, but use franchise grouping
-    // to get franchise:{id} as external_id for proper metadata linking
-    Ok(group_products_by_franchise(items, limit))
-}
-
-/// Fetch the SensCritique "top 100 BD" list via GraphQL.
-pub async fn fetch_top_bd(limit: usize) -> Result<Vec<SeriesCandidate>, String> {
-    let query = serde_json::json!({
-        "query": format!(
-            "{{ top(universe: \"comicBook\", subtype: TOP_100_OUT_OF_TOP_10, limit: {limit}, offset: 0) {{ id title url medias {{ picture }} authors {{ name }} dateRelease rating synopsis franchises {{ id label }} }} }}"
-        ),
-    });
-
-    let client = build_client()?;
-    let data = graphql_request(&client, &query)
-        .await
-        .map_err(|e| e.message().to_string())?;
-
-    let items = data
-        .pointer("/data/top")
-        .and_then(|v| v.as_array())
-        .ok_or("SensCritique: missing top in GraphQL response")?;
-
-    Ok(group_products_by_franchise(items, limit))
-}
 
 /// Fetch trending/new releases from SensCritique.
 pub async fn fetch_trending(
