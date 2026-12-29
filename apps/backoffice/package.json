@@ -1,6 +1,6 @@
 {
   "name": "stripstream-backoffice",
-  "version": "3.32.236",
+  "version": "3.32.237",
   "private": true,
   "scripts": {
     "dev": "next dev -p 7082",

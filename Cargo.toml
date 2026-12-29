@@ -12,7 +12,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "3.32.236"
+version = "3.32.237"
 license = "MIT"
 
 [workspace.dependencies]

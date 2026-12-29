@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.237 — 2026-12-29
+
+### Nouveautés
+
+- **discovery** — open series details from the card cover ([#407](https://github.com/julienfroidefond/stripstream-librarian/pull/407))
+
 ## v3.32.236 — 2026-12-29
 
 ### Corrections
