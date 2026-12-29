@@ -50,10 +50,12 @@ test.describe("shell — navigation", () => {
     await openMenu.click();
 
     await expect(page.getByText("Navigation", { exact: true })).toBeVisible();
-    await page
-      .getByRole("navigation")
-      .getByRole("link", { name: "Books", exact: true })
-      .click();
+    const nav = page.getByRole("navigation");
+    const catalogGroup = nav.getByRole("button", { name: "Catalog", exact: true });
+    await expect(catalogGroup).toHaveAttribute("aria-expanded", "false");
+    await catalogGroup.click();
+    await expect(catalogGroup).toHaveAttribute("aria-expanded", "true");
+    await nav.getByRole("link", { name: "Books", exact: true }).click();
 
     await expect(page).toHaveURL(/\/books$/);
     await expect(page.locator("main h1")).toContainText("Books");
