@@ -529,4 +529,19 @@ describe("ReadingOverview", () => {
     press("settings.readingOverview.showLess");
     expect(screen.getAllByText(/^Vol /)).toHaveLength(8);
   });
+
+  it("shows only the selected reader without the picker when a reader is active", () => {
+    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="u2" />);
+
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it("shows no activity when the active reader has no overview entry", () => {
+    render(<ReadingOverview today={TODAY} initialData={overview} activeUserId="missing" />);
+
+    expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
 });

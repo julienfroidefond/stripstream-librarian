@@ -5,8 +5,10 @@ const api = vi.hoisted(() => ({
   getReadingOverview: vi.fn(),
   getBookCoverUrl: vi.fn((bookId: string) => `/covers/${bookId}.webp`),
 }));
+const activeUser = vi.hoisted(() => ({ getActiveUser: vi.fn() }));
 
 vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/auth/activeUser", () => activeUser);
 vi.mock("@/lib/i18n/server", () => ({
   getServerTranslations: async () => ({ t: (key: string) => key, locale: "en", setLocale: vi.fn() }),
 }));
@@ -44,6 +46,7 @@ const overview = [
 beforeEach(() => {
   api.getReadingOverview.mockReset();
   api.getBookCoverUrl.mockClear();
+  activeUser.getActiveUser.mockReset().mockResolvedValue({ userId: null, hasActiveUser: false });
   window.localStorage.clear();
 });
 
@@ -66,6 +69,20 @@ describe("ProgressPage", () => {
     render(await ProgressPage());
 
     expect(screen.getByText("settings.readingOverview.noActivity")).toBeInTheDocument();
+  });
+
+  it("locks the overview to the selected reader", async () => {
+    activeUser.getActiveUser.mockResolvedValue({ userId: "u1", hasActiveUser: true });
+    api.getReadingOverview.mockResolvedValue([
+      ...overview,
+      { ...overview[0], user_id: "u2", username: "Bob", currently_reading: [] },
+    ]);
+
+    render(await ProgressPage());
+
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 
   it("propagates server fetch failures to the error boundary", async () => {
