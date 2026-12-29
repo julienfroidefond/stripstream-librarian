@@ -311,8 +311,8 @@ removing the tag releases the floor.
 `bdphile`, `senscritique`. All implement `MetadataProvider` (`search_series` + `get_series_books`).
 SensCritique uses a GraphQL API; BDTheque/BDphile scrape HTML. `bedetheque` was removed (Cloudflare
 blocking) — migration `0114` unlinks existing links. Discovery sources backed by SensCritique
-(`senscritique_bd`, `sc_trending_bd`, `sc_trending_manga`, `sc_best_bd`, `sc_best_manga`) are
-**not** metadata providers: `metadata_providers::canonical_provider_name()` maps them to
+(`sc_trending_bd`, `sc_trending_manga`, `sc_best_bd`, `sc_best_manga`; plus the legacy
+`senscritique_bd` alias) are **not** metadata providers: `metadata_providers::canonical_provider_name()` maps them to
 `senscritique`. `metadata_providers::resolve_provider()` is the strict chokepoint used by search,
 batch and refresh: it canonicalizes then rejects unknown names with an explicit error (never a
 silent `google_books` fallback). The legacy link path uses

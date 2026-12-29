@@ -1,5 +1,6 @@
 import { fetchLibraries, apiFetch } from "@/lib/api";
 import { loadAcquisitionReadiness } from "@/lib/acquisition/readiness.server";
+import { resolveDiscoveryProvider } from "@/lib/discovery/providers";
 import { getServerTranslations } from "@/lib/i18n/server";
 import { Icon } from "@/app/components/ui";
 import { DiscoveryGrid } from "./components/DiscoveryGrid";
@@ -28,7 +29,9 @@ export default async function DiscoveryPage({
 }) {
   const { t } = await getServerTranslations();
   const params = await searchParams;
-  const provider = (typeof params.provider === "string" ? params.provider : "sc_trending_bd");
+  const provider = resolveDiscoveryProvider(
+    typeof params.provider === "string" ? params.provider : undefined
+  );
 
   const [libraries, trending, readiness] = await Promise.all([
     fetchLibraries().catch(() => []),

@@ -1,5 +1,5 @@
 use super::*;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::Json;
 
 use crate::state::test_state;
@@ -213,6 +213,35 @@ async fn test_add_to_library_discovery_source_normalization(pool: sqlx::PgPool) 
             raw_count, 0,
             "no link should exist with the raw {source} provider name"
         );
+    }
+}
+
+/// The two standalone SensCritique top lists (`senscritique` Top Manga and
+/// `senscritique_bd` Top BD) were removed from the discovery UI and API.
+#[tokio::test]
+async fn removed_senscritique_top_sources_are_rejected() {
+    // Rejection happens before any DB read, so a lazy never-connected pool is enough.
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://unused@localhost/unused")
+        .unwrap();
+    let state = test_state(pool);
+    for provider in ["senscritique", "senscritique_bd"] {
+        let err = match trending(
+            State(state.clone()),
+            Query(TrendingQuery {
+                provider: Some(provider.to_string()),
+                limit: None,
+                offset: None,
+                period: None,
+                nocache: None,
+            }),
+        )
+        .await
+        {
+            Ok(_) => panic!("{provider} should no longer be supported"),
+            Err(err) => err,
+        };
+        assert_eq!(err.status, axum::http::StatusCode::BAD_REQUEST);
     }
 }
 

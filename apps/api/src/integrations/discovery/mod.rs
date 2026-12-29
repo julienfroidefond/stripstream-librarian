@@ -150,8 +150,6 @@ async fn cleanup_expired(pool: &sqlx::PgPool) {
 /// refreshed (#112). The regression test lives in `tests::mod`.
 pub(crate) const SUPPORTED_TRENDING_PROVIDERS: &[&str] = &[
     "anilist",
-    "senscritique",
-    "senscritique_bd",
     "sc_trending_bd",
     "sc_trending_manga",
     "sc_best_bd",
@@ -241,21 +239,11 @@ async fn fetch_and_cache_trending(
     gql_sort: &str,
 ) -> Result<Vec<DiscoverySuggestionDto>, ApiError> {
     // Fetch maximum from provider
-    let fetch_limit = match provider {
-        "senscritique" | "senscritique_bd" | "sc_trending_bd" | "sc_trending_manga"
-        | "sc_best_bd" | "sc_best_manga" => 100,
-        _ => 50,
-    };
+    let fetch_limit = if provider.starts_with("sc_") { 100 } else { 50 };
     let candidates = match provider {
         "anilist" => anilist::fetch_trending(fetch_limit)
             .await
             .map_err(|e| ApiError::internal(format!("trending fetch failed: {e}")))?,
-        "senscritique" => senscritique::fetch_top_mangas(fetch_limit as usize)
-            .await
-            .map_err(|e| ApiError::internal(format!("senscritique fetch failed: {e}")))?,
-        "senscritique_bd" => senscritique::fetch_top_bd(fetch_limit as usize)
-            .await
-            .map_err(|e| ApiError::internal(format!("senscritique_bd fetch failed: {e}")))?,
         "sc_trending_bd" => senscritique::fetch_trending(
             "comicBook",
             gql_period,
@@ -334,8 +322,8 @@ async fn fetch_and_cache_trending(
         })
         .collect();
 
-    // Trending/best providers get 24h TTL; top/poll lists get infinite cache
-    let ttl_hours = if provider.starts_with("sc_trending") || provider.starts_with("sc_best") {
+    // SensCritique lists get a 24h TTL; AniList stays cached until a manual refresh.
+    let ttl_hours = if provider.starts_with("sc_") {
         24
     } else {
         87600
