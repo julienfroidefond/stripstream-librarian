@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.235 — 2026-12-29
+
+### Nouveautés
+
+- **progress** — paginate reading history with a load-more button ([#405](https://github.com/julienfroidefond/stripstream-librarian/pull/405))
+
 ## v3.32.234 — 2026-12-29
 
 ### Nouveautés
