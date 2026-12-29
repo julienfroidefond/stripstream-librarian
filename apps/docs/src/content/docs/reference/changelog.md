@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.234 — 2026-12-29
+
+### Nouveautés
+
+- **backoffice** — hierarchie du menu mobile ([#404](https://github.com/julienfroidefond/stripstream-librarian/pull/404))
+
 ## v3.32.233 — 2026-12-28
 
 ### Corrections
