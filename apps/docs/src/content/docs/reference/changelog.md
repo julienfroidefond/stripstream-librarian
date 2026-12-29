@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.240 — 2026-12-29
+
+### Nouveautés
+
+- **progress** — turn « Mon année » into a fullscreen animated presentation ([#410](https://github.com/julienfroidefond/stripstream-librarian/pull/410))
+
 ## v3.32.239 — 2026-12-29
 
 ### Refactoring
