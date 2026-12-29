@@ -366,3 +366,150 @@ async fn tomes_pagination_is_bounded() {
         .unwrap();
     assert_eq!(books.len(), TOMES_MAX_PAGES as usize);
 }
+
+fn immanquable_card(href: &str, title: &str, cover: &str, rating: &str) -> String {
+    format!(
+        r##"<div class="col-6">
+            <figure class="figure pb-2 mb-1 h-100 d-flex flex-column">
+                <a class="h-100 bdt-brown" href="{href}">
+                    <img class="align-middle w-100 h-auto cover border-0" src="images/placeholder.png" data-echo="{cover}" />
+                </a>
+                <figcaption class="figure-caption">
+                    <div class="d-flex flex-column">
+                        <span class="my-1">{title}</span>
+                        <small class="mt-1">{rating}</small>
+                        <div class="d-flex justify-content-center">
+                            <figure class="figure text-center mx-2"><a href="#"><img src="ad.png" /></a></figure>
+                        </div>
+                    </div>
+                </figcaption>
+            </figure>
+        </div>"##
+    )
+}
+
+#[test]
+fn parses_immanquables_candidates_with_rating_dedupe_and_limit() {
+    let html = format!(
+        r#"<div class="row couv-container">{}{}{}{}</div>"#,
+        immanquable_card(
+            "https://www.bdtheque.com/series/2219/de-cape-et-de-crocs",
+            "De Cape et de Crocs",
+            "/repupload/T/T_8970.JPG",
+            "(4.54/5 pour 197 avis)",
+        ),
+        immanquable_card(
+            "https://www.bdtheque.com/series/2219/de-cape-et-de-crocs",
+            "De Cape et de Crocs",
+            "/repupload/T/T_8970.JPG",
+            "(4.54/5 pour 197 avis)",
+        ),
+        immanquable_card(
+            "/series/207/asterix",
+            "Astérix",
+            "https://www.bdtheque.com/repupload/T/T_610.JPG",
+            "(4,6/5 pour 114 avis)",
+        ),
+        immanquable_card("/series/3/la-quete", "La Quête", "/repupload/T/T_3.JPG", "",),
+    );
+    let doc = scraper::Html::parse_document(&html);
+    let candidates = parse_immanquables_candidates(&doc, "https://www.bdtheque.com", 10);
+    assert_eq!(candidates.len(), 3);
+
+    let first = &candidates[0];
+    assert_eq!(first.external_id, "2219/de-cape-et-de-crocs");
+    assert_eq!(first.title, "De Cape et de Crocs");
+    assert_eq!(
+        first.external_url.as_deref(),
+        Some("https://www.bdtheque.com/series/2219/de-cape-et-de-crocs")
+    );
+    assert_eq!(
+        first.cover_url.as_deref(),
+        Some("https://www.bdtheque.com/repupload/T/T_8970.JPG")
+    );
+    assert_eq!(first.metadata_json["provider"].as_str(), Some("bdtheque"));
+    assert_eq!(first.metadata_json["rating"].as_f64(), Some(4.54));
+    assert_eq!(first.metadata_json["rating_count"].as_i64(), Some(197));
+    assert_eq!(first.metadata_json["rating_scale"].as_f64(), Some(5.0));
+    assert!(first.score.value() > candidates[1].score.value());
+
+    assert_eq!(candidates[1].external_id, "207/asterix");
+    assert_eq!(candidates[1].title, "Astérix");
+    assert_eq!(
+        candidates[1].external_url.as_deref(),
+        Some("https://www.bdtheque.com/series/207/asterix")
+    );
+    assert_eq!(candidates[1].metadata_json["rating"].as_f64(), Some(4.6));
+    assert_eq!(
+        candidates[1].metadata_json["rating_count"].as_i64(),
+        Some(114)
+    );
+
+    assert_eq!(candidates[2].external_id, "3/la-quete");
+    assert!(candidates[2].metadata_json["rating"].is_null());
+    assert_eq!(
+        candidates[2].metadata_json["rating_count"].as_i64(),
+        Some(0)
+    );
+
+    let truncated = parse_immanquables_candidates(&doc, "https://www.bdtheque.com", 2);
+    assert_eq!(truncated.len(), 2);
+}
+
+#[test]
+fn parse_immanquables_rating_rejects_empty_or_zero_captions() {
+    assert_eq!(
+        parse_immanquables_rating("(4.54/5 pour 197 avis)"),
+        Some((4.54, 197))
+    );
+    assert_eq!(
+        parse_immanquables_rating(" (4,6/5 pour 114 avis) "),
+        Some((4.6, 114))
+    );
+    assert_eq!(parse_immanquables_rating("(0/5 pour 0 avis)"), None);
+    assert_eq!(parse_immanquables_rating(""), None);
+    assert_eq!(parse_immanquables_rating("pas de note"), None);
+}
+
+#[tokio::test]
+async fn fetch_trending_routes_each_immanquables_source_and_rejects_unknown() {
+    let server = MockServer::start().await;
+    for path in [
+        "/immanquables",
+        "/immanquables/tous/bd",
+        "/immanquables/tous/manga",
+        "/immanquables/tous/comics",
+    ] {
+        Mock::given(method("GET"))
+            .and(path_regex(format!("^{path}$")))
+            .respond_with(ResponseTemplate::new(200).set_body_string(format!(
+                r#"<div class="row couv-container">{}</div>"#,
+                immanquable_card(
+                    "https://www.bdtheque.com/series/207/asterix",
+                    "Astérix",
+                    "/repupload/T/T_610.JPG",
+                    "(4.6/5 pour 114 avis)",
+                )
+            )))
+            .mount(&server)
+            .await;
+    }
+
+    for source in [
+        "bdtheque_immanquables",
+        "bdtheque_immanquables_bd",
+        "bdtheque_immanquables_manga",
+        "bdtheque_immanquables_comics",
+    ] {
+        let candidates = fetch_trending_impl(&server.uri(), source, 10)
+            .await
+            .unwrap();
+        assert_eq!(candidates.len(), 1, "source {source}");
+        assert_eq!(candidates[0].title, "Astérix");
+    }
+
+    let error = fetch_trending_impl(&server.uri(), "bdtheque_unknown", 10)
+        .await
+        .unwrap_err();
+    assert!(error.contains("unknown BDTheque discovery source"));
+}

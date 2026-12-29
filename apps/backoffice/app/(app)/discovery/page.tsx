@@ -20,6 +20,7 @@ export interface DiscoverySuggestion {
   total_volumes: number | null;
   status: string | null;
   rating: number | null;
+  rating_scale?: number | null;
 }
 
 export default async function DiscoveryPage({

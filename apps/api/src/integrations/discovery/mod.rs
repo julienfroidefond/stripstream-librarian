@@ -11,6 +11,8 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::metadata_providers::anilist;
+use crate::metadata_providers::bdphile;
+use crate::metadata_providers::bdtheque;
 use crate::metadata_providers::canonical_provider_name;
 use crate::metadata_providers::senscritique;
 use crate::state::AppState;
@@ -35,6 +37,11 @@ pub struct DiscoverySuggestionDto {
     pub status: Option<String>,
     #[serde(default)]
     pub rating: Option<f64>,
+    /// Provider-specific rating scale (`5` for BDPhile/BDTheque, `10` for
+    /// SensCritique, `100` for AniList). Missing on legacy cached rows, in
+    /// which case clients default to a 10-point scale.
+    #[serde(default)]
+    pub rating_scale: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -154,6 +161,13 @@ pub(crate) const SUPPORTED_TRENDING_PROVIDERS: &[&str] = &[
     "sc_trending_manga",
     "sc_best_bd",
     "sc_best_manga",
+    "bdphile_best_albums",
+    "bdphile_popular_albums",
+    "bdphile_buzz",
+    "bdtheque_immanquables",
+    "bdtheque_immanquables_bd",
+    "bdtheque_immanquables_manga",
+    "bdtheque_immanquables_comics",
 ];
 
 /// GET /discovery/trending
@@ -230,6 +244,14 @@ pub async fn trending(
     Ok(Json(page))
 }
 
+/// Scraped ranking lists short-lived in cache; API-backed lists (AniList) are
+/// kept until a manual refresh.
+fn is_scraped_ranking(provider: &str) -> bool {
+    provider.starts_with("sc_")
+        || provider.starts_with("bdphile_")
+        || provider.starts_with("bdtheque_")
+}
+
 /// Fetch trending from provider and cache the full result set.
 async fn fetch_and_cache_trending(
     pool: &sqlx::PgPool,
@@ -280,6 +302,19 @@ async fn fetch_and_cache_trending(
         )
         .await
         .map_err(|e| ApiError::internal(format!("sc_best_manga fetch failed: {e}")))?,
+        "bdphile_best_albums" | "bdphile_popular_albums" | "bdphile_buzz" => {
+            bdphile::fetch_trending(provider, fetch_limit as usize)
+                .await
+                .map_err(|e| ApiError::internal(format!("{provider} fetch failed: {e}")))?
+        }
+        "bdtheque_immanquables"
+        | "bdtheque_immanquables_bd"
+        | "bdtheque_immanquables_manga"
+        | "bdtheque_immanquables_comics" => {
+            bdtheque::fetch_trending(provider, fetch_limit as usize)
+                .await
+                .map_err(|e| ApiError::internal(format!("{provider} fetch failed: {e}")))?
+        }
         _ => unreachable!(),
     };
 
@@ -305,6 +340,10 @@ async fn fetch_and_cache_trending(
                 .metadata_json
                 .get("rating")
                 .and_then(|rating| rating.as_f64());
+            let rating_scale = c
+                .metadata_json
+                .get("rating_scale")
+                .and_then(|scale| scale.as_f64());
             DiscoverySuggestionDto {
                 provider: canonical_provider_name(provider).to_string(),
                 external_id: c.external_id,
@@ -318,12 +357,14 @@ async fn fetch_and_cache_trending(
                 total_volumes: c.total_volumes,
                 status,
                 rating,
+                rating_scale,
             }
         })
         .collect();
 
-    // SensCritique lists get a 24h TTL; AniList stays cached until a manual refresh.
-    let ttl_hours = if provider.starts_with("sc_") {
+    // Scraped ranking lists (SensCritique, BDPhile, BDTheque) get a 24h TTL;
+    // AniList stays cached until a manual refresh.
+    let ttl_hours = if is_scraped_ranking(provider) {
         24
     } else {
         87600

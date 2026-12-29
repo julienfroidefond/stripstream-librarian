@@ -15,6 +15,7 @@ export interface DiscoverySuggestionDto {
   total_volumes: number | null;
   status: string | null;
   rating: number | null;
+  rating_scale?: number | null;
 }
 
 export interface ProwlarrDiscoveryItem {

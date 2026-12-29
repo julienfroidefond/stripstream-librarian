@@ -73,6 +73,25 @@ describe("DiscoveryCard details preview", () => {
     expect(within(dialog).getByText("★ 8.5/10")).toBeInTheDocument();
   });
 
+  it("defaults the rating badge to a ten-point scale for legacy cached entries", () => {
+    renderCard();
+
+    expect(screen.getByText("★ 8.5/10")).toBeInTheDocument();
+  });
+
+  it("scales the rating badge with the provider scale", () => {
+    renderCard({
+      ...SUGGESTION,
+      provider: "bdtheque",
+      rating: 4.54,
+      rating_scale: 5,
+    });
+
+    expect(screen.getByText("★ 4.5/5")).toBeInTheDocument();
+    openDetails();
+    expect(within(screen.getByRole("dialog")).getByText("★ 4.5/5")).toBeInTheDocument();
+  });
+
   it("shows a fallback when the series has no description", () => {
     renderCard({ ...SUGGESTION, description: null });
 

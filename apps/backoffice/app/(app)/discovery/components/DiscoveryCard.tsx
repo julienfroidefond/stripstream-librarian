@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/app/components/ui";
 import { useTranslation } from "@/lib/i18n/context";
+import { discoveryRatingLabel } from "@/lib/discovery/rating";
 import { browserApi } from "@/lib/api/browser";
 import { SeriesAddModal } from "./SeriesAddModal";
 import { SeriesPreviewModal } from "./SeriesPreviewModal";
@@ -97,10 +98,10 @@ export function DiscoveryCard({
               </span>
             )}
 
-            {/* SensCritique average rating for the newest and best lists */}
-            {suggestion.provider === "senscritique" && suggestion.rating !== null && (
+            {/* Provider rating, displayed on the provider's scale */}
+            {suggestion.rating != null && (
               <span className="absolute top-2 left-2 inline-flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-full font-semibold bg-black/60 text-warning backdrop-blur-sm tabular-nums">
-                ★ {suggestion.rating.toFixed(1)}/10
+                ★ {discoveryRatingLabel(suggestion.rating, suggestion.rating_scale)}
               </span>
             )}
 
