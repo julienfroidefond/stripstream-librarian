@@ -523,9 +523,10 @@ body::before {
 
 /* ------------------------------------------------------------------
    « Mon année » — yearly reading recap (progress page)
-   A cinematic dark card: drifting aurora, grain, a staggered 3D poster
-   wall and bars that grow from their baseline. Every animation lives
-   under the reduced-motion block at the end of this file.
+   A cinematic dark launcher and fullscreen presentation: drifting
+   aurora, grain, a staggered 3D poster wall and bars that grow from
+   their baseline. Every animation lives under the reduced-motion
+   block at the end of this file.
    ------------------------------------------------------------------ */
 @keyframes my-year-aurora {
   0% { translate: 0 0; scale: 1; rotate: 0deg; opacity: 0.55; }
