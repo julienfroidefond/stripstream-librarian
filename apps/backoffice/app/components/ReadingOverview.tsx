@@ -202,17 +202,24 @@ function UserOverview({ user, today }: { user: UserReadingOverviewDto; today: st
 
 interface ReadingOverviewProps {
   initialData: UserReadingOverviewDto[];
+  /** Reader selected in the backoffice (`X-As-User`): locks the overview to that user. */
+  activeUserId?: string | null;
   /** Server date (`YYYY-MM-DD`): relative dates must match between SSR and hydration. */
   today: string;
   /** Page title, laid out above the reader picker. */
   heading?: ReactNode;
 }
 
-export function ReadingOverview({ initialData, today, heading }: ReadingOverviewProps) {
+export function ReadingOverview({ initialData, activeUserId = null, today, heading }: ReadingOverviewProps) {
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  if (initialData.length === 0) {
+  // While impersonating a reader, only that reader is visible: no picker.
+  const users = activeUserId
+    ? initialData.filter((user) => user.user_id === activeUserId)
+    : initialData;
+
+  if (users.length === 0) {
     return (
       <>
         {heading}
@@ -221,14 +228,14 @@ export function ReadingOverview({ initialData, today, heading }: ReadingOverview
     );
   }
 
-  const selected = initialData.find((user) => user.user_id === selectedId) ?? initialData[0];
+  const selected = users.find((user) => user.user_id === selectedId) ?? users[0];
 
   return (
     <>
       <header className="mb-10 space-y-7">
         {heading}
-        {initialData.length > 1 ? (
-          <UserPicker users={initialData} selectedId={selected.user_id} onSelect={setSelectedId} />
+        {users.length > 1 ? (
+          <UserPicker users={users} selectedId={selected.user_id} onSelect={setSelectedId} />
         ) : (
           <div className="flex items-center gap-3">
             <UserIdentity user={selected} active />
