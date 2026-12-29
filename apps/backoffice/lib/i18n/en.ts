@@ -1535,6 +1535,8 @@ const en: Record<TranslationKey, string> = {
   "discovery.noHidden": "No hidden series",
   "discovery.alreadyOwned": "Already in library",
   "discovery.noResults": "No suggestions found",
+  "discovery.viewDetails": "View details",
+  "discovery.noDescription": "No description available",
   "discovery.selectLibrary": "Select a library",
   "discovery.volumes": "{{count}} volume(s)",
   "discovery.suggestionsFor": "Suggestions for {{name}}",

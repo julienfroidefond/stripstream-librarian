@@ -1533,6 +1533,8 @@ const fr = {
   "discovery.noHidden": "Aucune série masquée",
   "discovery.alreadyOwned": "Déjà dans la bibliothèque",
   "discovery.noResults": "Aucune suggestion trouvée",
+  "discovery.viewDetails": "Voir les détails",
+  "discovery.noDescription": "Aucune description disponible",
   "discovery.selectLibrary": "Choisir une bibliothèque",
   "discovery.volumes": "{{count}} tome(s)",
   "discovery.suggestionsFor": "Suggestions pour {{name}}",
