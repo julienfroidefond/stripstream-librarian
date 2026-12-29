@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { READING_YEAR } from "../../fixtures/readingYear";
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 describe("ProgressPage", () => {
-  it("renders the server-fetched overview and yearly recap in the initial markup", async () => {
+  it("renders the server-fetched overview and yearly recap launcher in the initial markup", async () => {
     api.getReadingOverview.mockResolvedValue(overview);
 
     render(await ProgressPage());
@@ -70,8 +70,8 @@ describe("ProgressPage", () => {
     expect(screen.getByText("nav.progress")).toBeInTheDocument();
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Series1")).toBeInTheDocument();
-    expect(screen.getByTestId("my-year")).toBeInTheDocument();
-    expect(screen.getByText("Frieren")).toBeInTheDocument();
+    expect(screen.getByTestId("my-year-trigger")).toBeInTheDocument();
+    expect(screen.queryByText("Frieren")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText("Chargement…")).not.toBeInTheDocument();
   });
@@ -108,12 +108,19 @@ describe("ProgressPage", () => {
     render(await ProgressPage());
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "settings.readingOverview.myYearLoading" })).toBeInTheDocument();
-    expect(await screen.findByText("Frieren")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("my-year-trigger"));
+
+    expect(
+      screen.getByRole("status", { name: "settings.readingOverview.myYearLoading" }),
+    ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/reading-overview/u1/year?year=${currentYear}`,
       expect.objectContaining({ method: "GET" }),
     );
+    expect(
+      await screen.findByTestId("my-year-slide-intro", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
   });
 
   it("propagates server fetch failures to the error boundary", async () => {
