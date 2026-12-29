@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.238 — 2026-12-29
+
+### Nouveautés
+
+- **progress** — add animated « Mon année » yearly reading recap ([#408](https://github.com/julienfroidefond/stripstream-librarian/pull/408))
+
 ## v3.32.237 — 2026-12-29
 
 ### Nouveautés
