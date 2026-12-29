@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.236 — 2026-12-29
+
+### Corrections
+
+- **progress** — show only the active reader when one is selected ([#406](https://github.com/julienfroidefond/stripstream-librarian/pull/406))
+
 ## v3.32.235 — 2026-12-29
 
 ### Nouveautés
