@@ -184,7 +184,7 @@ function UserOverview({ user, today }: { user: UserReadingOverviewDto; today: st
         </div>
 
         {panel === "history" ? (
-          <ReadingHistory books={user.recently_read} today={today} />
+          <ReadingHistory user={user} today={today} />
         ) : (
           <SeriesList
             key={panel}

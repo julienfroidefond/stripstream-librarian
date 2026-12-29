@@ -37,6 +37,7 @@ const overview = [
     ],
     series_progress: [],
     recently_read: [],
+    recently_read_total: 0,
   },
 ];
 

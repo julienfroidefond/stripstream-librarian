@@ -11,6 +11,12 @@ use crate::{
 
 use super::types::*;
 
+/// Page size of the reading history in the overview and its paginated route.
+const READING_HISTORY_PAGE_SIZE: i64 = 30;
+const MAX_HISTORY_LIMIT: i64 = 100;
+/// Guards `(page - 1) * limit` against overflow.
+const MAX_HISTORY_PAGE: i64 = 1_000_000;
+
 /// Get reading overview for all users (admin)
 #[utoipa::path(
     get,
@@ -102,10 +108,15 @@ pub async fn get_reading_overview(
                     JOIN books b2 ON b2.id = brp2.book_id
                     LEFT JOIN series s2 ON s2.id = b2.series_id
                     WHERE brp2.user_id = u.id AND brp2.status = 'read'
-                    ORDER BY brp2.last_read_at DESC NULLS LAST
-                    LIMIT 30
+                    ORDER BY brp2.last_read_at DESC NULLS LAST, b2.id ASC
+                    LIMIT {READING_HISTORY_PAGE_SIZE}
                 ) sub
             ) AS recently_read,
+            (
+                SELECT COUNT(*)
+                FROM book_reading_progress brp3
+                WHERE brp3.user_id = u.id AND brp3.status = 'read'
+            ) AS recently_read_total,
             (
                 SELECT COALESCE(
                     json_agg(
@@ -197,6 +208,7 @@ pub async fn get_reading_overview(
                 last_read_at: r.get("last_read_at"),
                 currently_reading,
                 recently_read,
+                recently_read_total: r.get("recently_read_total"),
                 series_progress,
             }
         })
@@ -255,4 +267,81 @@ pub async fn get_reading_overview_series_books(
     .await?;
 
     Ok(Json(books))
+}
+
+/// One page of a user's reading history (admin).
+///
+/// The overview embeds only the first page of `recently_read`; this route
+/// loads the rest on demand.
+#[utoipa::path(
+    get,
+    path = "/admin/reading-overview/{user_id}/history",
+    tag = "stats",
+    params(
+        ("user_id" = String, Path, description = "User UUID"),
+        ReadingOverviewHistoryQuery,
+    ),
+    responses(
+        (status = 200, body = UserReadingOverviewHistoryPage),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+    ),
+    security(("Bearer" = []))
+)]
+pub async fn get_reading_overview_history(
+    State(state): State<AppState>,
+    Path(user_id): Path<Uuid>,
+    Query(query): Query<ReadingOverviewHistoryQuery>,
+) -> Result<Json<UserReadingOverviewHistoryPage>, ApiError> {
+    let page = query.page.unwrap_or(1).max(1);
+    if page > MAX_HISTORY_PAGE {
+        return Err(ApiError::bad_request(format!(
+            "page must be at most {MAX_HISTORY_PAGE}"
+        )));
+    }
+    let limit = query
+        .limit
+        .unwrap_or(READING_HISTORY_PAGE_SIZE)
+        .clamp(1, MAX_HISTORY_LIMIT);
+    let offset = (page - 1).saturating_mul(limit);
+
+    let items = sqlx::query_as::<_, UserReadingOverviewItem>(
+        r#"
+        SELECT
+            b.id::text AS book_id,
+            b.title,
+            s.name AS series,
+            b.series_id::text AS series_id,
+            b.volume,
+            b.volume_type,
+            0 AS current_page,
+            COALESCE(b.page_count, 0) AS page_count,
+            TO_CHAR(brp.last_read_at, 'YYYY-MM-DD') AS last_read_at
+        FROM book_reading_progress brp
+        JOIN books b ON b.id = brp.book_id
+        LEFT JOIN series s ON s.id = b.series_id
+        WHERE brp.user_id = $1 AND brp.status = 'read'
+        ORDER BY brp.last_read_at DESC NULLS LAST, b.id ASC
+        LIMIT $2 OFFSET $3
+        "#,
+    )
+    .bind(user_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&state.pool)
+    .await?;
+
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM book_reading_progress WHERE user_id = $1 AND status = 'read'",
+    )
+    .bind(user_id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(UserReadingOverviewHistoryPage {
+        items,
+        total,
+        page,
+        limit,
+    }))
 }

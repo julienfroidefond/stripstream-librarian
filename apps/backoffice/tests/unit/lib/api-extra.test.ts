@@ -41,6 +41,7 @@ import {
   getMetadataRefreshReport,
   getMissingBooks,
   getReadingOverview,
+  getReadingOverviewHistory,
   getReadingOverviewSeriesBooks,
   getReadingStatusLink,
   getReadingStatusMatchReport,
@@ -449,16 +450,53 @@ describe("archive and reading overview", () => {
     });
   });
 
-  it("fetches the reading overview and tolerates an API without volumes", async () => {
+  it("fetches the reading overview and tolerates an API without volumes or total", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify([{ user_id: "u1", series_progress: [{ series_id: "s1" }] }]), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify([
+          {
+            user_id: "u1",
+            recently_read: [{ book_id: "b1" }],
+            series_progress: [{ series_id: "s1" }],
+          },
+        ]),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
     );
     const overview = await getReadingOverview();
     expect(lastCall()).toMatchObject({ url: "/admin/reading-overview", method: "GET" });
     expect(overview[0].series_progress[0].volumes).toEqual([]);
+    expect(overview[0].recently_read_total).toBe(1);
+  });
+
+  it("keeps the API total when present", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          {
+            user_id: "u1",
+            recently_read: [{ book_id: "b1" }],
+            recently_read_total: 42,
+            series_progress: [],
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const overview = await getReadingOverview();
+    expect(overview[0].recently_read_total).toBe(42);
+  });
+
+  it("fetches a page of reading history", async () => {
+    await getReadingOverviewHistory("u 1", 3);
+    expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u%201/history?page=3", method: "GET" });
+    await getReadingOverviewHistory("u1");
+    expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u1/history?page=1", method: "GET" });
+    await getReadingOverviewHistory("u1", 2, 50);
+    expect(lastCall()).toMatchObject({ url: "/admin/reading-overview/u1/history?page=2&limit=50", method: "GET" });
   });
 
   it("fetches the books of a series for a user", async () => {

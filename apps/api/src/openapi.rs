@@ -185,6 +185,7 @@ pub struct ClientApiDoc;
         crate::authors::list_authors,
         crate::stats::get_stats,
         crate::stats::get_reading_overview,
+        crate::stats::get_reading_overview_history,
         crate::stats::get_reading_overview_series_books,
         // Libraries
         crate::libraries::list_libraries,
@@ -416,6 +417,7 @@ pub struct ClientApiDoc;
             crate::stats::DownloadStats,
             crate::stats::RecentDownloadItem,
             crate::stats::UserReadingOverview,
+            crate::stats::UserReadingOverviewHistoryPage,
             crate::stats::UserReadingOverviewItem,
             crate::stats::UserReadingOverviewSeries,
             crate::stats::UserReadingOverviewSeriesBook,

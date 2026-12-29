@@ -943,7 +943,7 @@ const en: Record<TranslationKey, string> = {
   "settings.readingOverview.thisWeek": "This week",
   "settings.readingOverview.earlierThisMonth": "Earlier this month",
   "settings.readingOverview.undated": "Unknown date",
-  "settings.readingOverview.historyLimit": "Only the last {{count}} volumes read are shown.",
+  "settings.readingOverview.loadMore": "Show more",
   "settings.readingOverview.today": "today",
   "settings.readingOverview.yesterday": "yesterday",
   "settings.readingOverview.daysAgo": "{{count}} days ago",

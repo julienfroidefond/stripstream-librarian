@@ -49,7 +49,7 @@ Accessibles avec un token de scope `admin` :
 - Intégrations externes (Prowlarr, qBittorrent, AllDebrid, Komga)
 - Paramètres application et gestion du cache
 - Diagnostic de santé : `GET /diagnostics` (versions, base de données, caches, miniatures, tâches, bibliothèques)
-- Vue transversale de lecture et d'activité : `GET /admin/reading-overview`, `GET /admin/series/{series_id}/activity`
+- Vue transversale de lecture et d'activité : `GET /admin/reading-overview` (l'historique `recently_read` y est limité à 30 entrées, avec `recently_read_total` et pagination via `GET /admin/reading-overview/{user_id}/history?page=&limit=`, défaut 30, max 100), `GET /admin/series/{series_id}/activity`
 
 Les verrous de métadonnées (`locked_fields`) sont des booléens stricts, limités aux clés du catalogue. Un `PATCH` qui omet `locked_fields` réinitialise les verrous : envoyez l'objet complet pour les conserver.
 
