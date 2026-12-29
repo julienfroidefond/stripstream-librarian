@@ -1,22 +1,48 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { Button } from "@/app/components/ui";
 import { getBookCoverUrl } from "@/lib/api";
-import type { UserReadingOverviewItemDto } from "@/lib/api";
+import type { UserReadingOverviewDto, UserReadingOverviewItemDto } from "@/lib/api";
+import { browserApi } from "@/lib/api/browser";
 import { useTranslation } from "@/lib/i18n/context";
 import { groupHistory, hasVolumeLabel, relativeDay, volumeLabel } from "@/lib/progress/overview";
 
-/** Server-side cap of `recently_read`. */
-const HISTORY_LIMIT = 30;
-
-export function ReadingHistory({ books, today }: { books: UserReadingOverviewItemDto[]; today: string }) {
+export function ReadingHistory({ user, today }: { user: UserReadingOverviewDto; today: string }) {
   const { t, locale } = useTranslation();
+  const [books, setBooks] = useState<UserReadingOverviewItemDto[]>(user.recently_read);
+  const [total, setTotal] = useState(user.recently_read_total ?? user.recently_read.length);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   if (books.length === 0) {
     return <p className="py-8 text-sm text-muted-foreground">{t("settings.readingOverview.noHistory")}</p>;
   }
+
+  const hasMore = books.length < total;
+
+  const loadMore = async () => {
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    setFailed(false);
+    try {
+      const data = await browserApi.stats.readingOverviewHistory(user.user_id, nextPage);
+      const seen = new Set(books.map((book) => book.book_id));
+      const next = [...books, ...data.items.filter((book) => !seen.has(book.book_id))];
+      setBooks(next);
+      // An empty page means the history shrank behind our back: stop offering more.
+      setTotal(data.items.length === 0 ? next.length : data.total);
+      setPage(data.page);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pt-5 tabular-nums">
@@ -60,10 +86,22 @@ export function ReadingHistory({ books, today }: { books: UserReadingOverviewIte
           </ul>
         </section>
       ))}
-      {books.length >= HISTORY_LIMIT && (
-        <p className="text-xs text-muted-foreground">
-          {t("settings.readingOverview.historyLimit", { count: HISTORY_LIMIT })}
-        </p>
+      {hasMore && (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loadingMore}
+            aria-busy={loadingMore}
+            onClick={loadMore}
+          >
+            {t("settings.readingOverview.loadMore")}
+          </Button>
+          {failed && (
+            <p className="text-xs text-destructive">{t("settings.readingOverview.loadError")}</p>
+          )}
+        </div>
       )}
     </div>
   );

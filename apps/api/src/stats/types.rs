@@ -160,7 +160,7 @@ pub struct StatsResponse {
     pub downloads: DownloadStats,
 }
 
-#[derive(Serialize, Deserialize, ToSchema)]
+#[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 pub struct UserReadingOverviewItem {
     pub book_id: String,
     pub title: String,
@@ -177,6 +177,22 @@ pub struct UserReadingOverviewItem {
 pub struct ReadingOverviewSeriesBooksQuery {
     /// Series to list; omit it for books without a series
     pub series_id: Option<uuid::Uuid>,
+}
+
+#[derive(Deserialize, IntoParams)]
+pub struct ReadingOverviewHistoryQuery {
+    /// Page number (default: 1)
+    pub page: Option<i64>,
+    /// Page size (default: 30, max: 100)
+    pub limit: Option<i64>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct UserReadingOverviewHistoryPage {
+    pub items: Vec<UserReadingOverviewItem>,
+    pub total: i64,
+    pub page: i64,
+    pub limit: i64,
 }
 
 #[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
@@ -248,6 +264,9 @@ pub struct UserReadingOverview {
     pub series_in_progress: i64,
     pub last_read_at: Option<String>,
     pub currently_reading: Vec<UserReadingOverviewItem>,
+    /// Most recent read books (first page only; paginate via the history route)
     pub recently_read: Vec<UserReadingOverviewItem>,
+    /// Total of books read by the user, across every history page
+    pub recently_read_total: i64,
     pub series_progress: Vec<UserReadingOverviewSeries>,
 }

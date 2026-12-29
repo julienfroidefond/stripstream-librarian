@@ -20,6 +20,7 @@ import { POST as unassign } from "@/app/api/genres/unassign/route";
 import { GET as untagged } from "@/app/api/genres/untagged-series/route";
 import { GET as browseGenres } from "@/app/api/genres/browse/route";
 import { GET as readingOverview } from "@/app/api/reading-overview/route";
+import { GET as readingOverviewHistory } from "@/app/api/reading-overview/[userId]/history/route";
 import { GET as readingOverviewSeriesBooks } from "@/app/api/reading-overview/[userId]/series-books/route";
 
 const mockApi = vi.mocked(apiFetch);
@@ -112,5 +113,14 @@ describe("/api/genres", () => {
       routeCtx({ userId: "u1" }),
     );
     expect(mockApi).toHaveBeenCalledWith("/admin/reading-overview/u1/series-books?series_id=s1");
+  });
+
+  it("GET reading-overview history forwards user and query", async () => {
+    mockApi.mockResolvedValue({ items: [], total: 0, page: 2, limit: 30 });
+    await readingOverviewHistory(
+      jsonRequest("/api/reading-overview/u1/history?page=2&limit=30"),
+      routeCtx({ userId: "u1" }),
+    );
+    expect(mockApi).toHaveBeenCalledWith("/admin/reading-overview/u1/history?page=2&limit=30");
   });
 });

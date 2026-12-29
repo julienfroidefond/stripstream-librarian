@@ -941,7 +941,7 @@ const fr = {
   "settings.readingOverview.thisWeek": "Cette semaine",
   "settings.readingOverview.earlierThisMonth": "Plus tôt ce mois-ci",
   "settings.readingOverview.undated": "Date inconnue",
-  "settings.readingOverview.historyLimit": "Seuls les {{count}} derniers tomes lus sont affichés.",
+  "settings.readingOverview.loadMore": "Voir plus",
   "settings.readingOverview.today": "aujourd'hui",
   "settings.readingOverview.yesterday": "hier",
   "settings.readingOverview.daysAgo": "il y a {{count}} j",

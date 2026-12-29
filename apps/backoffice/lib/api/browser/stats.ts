@@ -1,7 +1,10 @@
 /** Browser-side dashboard statistics and per-user reading overview. */
 
 import type { StatsResponse } from "../stats";
-import type { UserReadingOverviewSeriesBookDto } from "../users";
+import type {
+  UserReadingOverviewHistoryPageDto,
+  UserReadingOverviewSeriesBookDto,
+} from "../users";
 import { browserFetch, withQuery } from "./transport";
 
 export type StatsPeriod = "day" | "week" | "month";
@@ -10,6 +13,19 @@ export const statsApi = {
   get(period?: StatsPeriod): Promise<StatsResponse> {
     const path = period && period !== "week" ? withQuery("/api/stats", { period }) : "/api/stats";
     return browserFetch<StatsResponse>(path);
+  },
+
+  readingOverviewHistory(
+    userId: string,
+    page: number,
+    limit?: number
+  ): Promise<UserReadingOverviewHistoryPageDto> {
+    return browserFetch<UserReadingOverviewHistoryPageDto>(
+      withQuery(`/api/reading-overview/${encodeURIComponent(userId)}/history`, {
+        page,
+        limit,
+      })
+    );
   },
 
   readingOverviewSeriesBooks(

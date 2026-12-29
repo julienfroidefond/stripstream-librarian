@@ -64,6 +64,7 @@ const user: UserReadingOverviewDto = {
       last_read_at: "2026-01-02",
     },
   ],
+  recently_read_total: 1,
 };
 
 describe("sortReadingSeries", () => {

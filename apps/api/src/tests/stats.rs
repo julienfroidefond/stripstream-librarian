@@ -1705,6 +1705,203 @@ async fn get_reading_overview_series_books_without_series_id_lists_orphans(pool:
     assert_eq!(books[0].status, "unread");
 }
 
+// ---------------------------------------------------------------------------
+// get_reading_overview_history
+// ---------------------------------------------------------------------------
+
+async fn history_page(
+    state: AppState,
+    user_id: Uuid,
+    page: Option<i64>,
+    limit: Option<i64>,
+) -> UserReadingOverviewHistoryPage {
+    let Json(history) = get_reading_overview_history(
+        State(state),
+        Path(user_id),
+        Query(ReadingOverviewHistoryQuery { page, limit }),
+    )
+    .await
+    .unwrap();
+    history
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_caps_history_and_exposes_total(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1").await;
+    let alice = create_user(&pool, "alice").await;
+    let bob = create_user(&pool, "bob").await;
+
+    let now = Utc::now();
+    let mut books = Vec::new();
+    for i in 0..35 {
+        let book = create_simple_book(&pool, library, Some(series), &format!("B{i}"), 10).await;
+        // The two newest share a timestamp to exercise the id tie-breaker.
+        let read_at = if i <= 1 {
+            now
+        } else {
+            now - Duration::minutes(i as i64)
+        };
+        set_progress(&pool, book, alice, "read", None, Some(read_at)).await;
+        books.push(book);
+    }
+    let undated = create_simple_book(&pool, library, Some(series), "Undated", 10).await;
+    set_progress(&pool, undated, alice, "read", None, None).await;
+
+    // Neither an in-progress row nor another reader's book belongs in the history.
+    let reading = create_simple_book(&pool, library, Some(series), "Reading", 10).await;
+    set_progress(&pool, reading, alice, "reading", Some(2), Some(now)).await;
+    let unread = create_simple_book(&pool, library, Some(series), "Unread", 10).await;
+    set_progress(&pool, unread, alice, "unread", None, Some(now)).await;
+    let bob_book = create_simple_book(&pool, library, Some(series), "Bob", 10).await;
+    set_progress(&pool, bob_book, bob, "read", None, Some(now)).await;
+
+    let Json(resp) = get_reading_overview(State(state)).await.unwrap();
+    let a = resp.iter().find(|u| u.username == "alice").unwrap();
+
+    assert_eq!(a.books_read, 36);
+    assert_eq!(a.recently_read_total, 36);
+    assert_eq!(a.recently_read.len(), 30);
+
+    let mut tie = [books[0], books[1]];
+    tie.sort_by_key(|id| id.to_string());
+    assert_eq!(a.recently_read[0].book_id, tie[0].to_string());
+    assert_eq!(a.recently_read[1].book_id, tie[1].to_string());
+    assert_eq!(a.recently_read[2].book_id, books[2].to_string());
+    assert_eq!(a.recently_read[29].book_id, books[29].to_string());
+    // The undated book sorts last and only appears beyond the first page.
+    assert!(a
+        .recently_read
+        .iter()
+        .all(|b| b.book_id != undated.to_string()));
+
+    let b = resp.iter().find(|u| u.username == "bob").unwrap();
+    assert_eq!(b.recently_read_total, 1);
+    assert_eq!(b.recently_read.len(), 1);
+    assert_eq!(b.recently_read[0].book_id, bob_book.to_string());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_history_paginates_without_duplicates(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let series = create_series(&pool, library, "S1").await;
+    let alice = create_user(&pool, "alice").await;
+    let bob = create_user(&pool, "bob").await;
+
+    let now = Utc::now();
+    let mut books = Vec::new();
+    for i in 0..35 {
+        let book = create_simple_book(&pool, library, Some(series), &format!("B{i}"), 10).await;
+        set_progress(
+            &pool,
+            book,
+            alice,
+            "read",
+            None,
+            Some(now - Duration::minutes(i as i64)),
+        )
+        .await;
+        books.push(book);
+    }
+    let undated = create_simple_book(&pool, library, Some(series), "Undated", 10).await;
+    set_progress(&pool, undated, alice, "read", None, None).await;
+    let reading = create_simple_book(&pool, library, Some(series), "Reading", 10).await;
+    set_progress(&pool, reading, alice, "reading", Some(2), Some(now)).await;
+    let bob_book = create_simple_book(&pool, library, Some(series), "Bob", 10).await;
+    set_progress(&pool, bob_book, bob, "read", None, Some(now)).await;
+
+    let first = history_page(state.clone(), alice, None, None).await;
+    assert_eq!(first.page, 1);
+    assert_eq!(first.limit, 30);
+    assert_eq!(first.total, 36);
+    assert_eq!(first.items.len(), 30);
+    assert_eq!(first.items[0].book_id, books[0].to_string());
+    assert_eq!(first.items[0].series.as_deref(), Some("S1"));
+    assert_eq!(first.items[0].page_count, 10);
+    assert_eq!(first.items[29].book_id, books[29].to_string());
+
+    let second = history_page(state.clone(), alice, Some(2), None).await;
+    assert_eq!(second.page, 2);
+    assert_eq!(second.total, 36);
+    assert_eq!(second.items.len(), 6);
+    assert_eq!(second.items[0].book_id, books[30].to_string());
+    assert_eq!(second.items[4].book_id, books[34].to_string());
+    // NULL timestamps sort last.
+    assert_eq!(second.items[5].book_id, undated.to_string());
+
+    let first_ids: std::collections::HashSet<_> = first.items.iter().map(|i| &i.book_id).collect();
+    assert!(second.items.iter().all(|i| !first_ids.contains(&i.book_id)));
+
+    let third = history_page(state.clone(), alice, Some(3), None).await;
+    assert_eq!(third.page, 3);
+    assert_eq!(third.total, 36);
+    assert!(third.items.is_empty());
+
+    // Another reader only sees their own read history.
+    let bob_history = history_page(state.clone(), bob, None, None).await;
+    assert_eq!(bob_history.total, 1);
+    assert_eq!(bob_history.items.len(), 1);
+    assert_eq!(bob_history.items[0].book_id, bob_book.to_string());
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn get_reading_overview_history_clamps_paging_parameters(pool: PgPool) {
+    let state = test_state(pool.clone());
+    let library = create_library(&pool, "main").await;
+    let alice = create_user(&pool, "alice").await;
+
+    let now = Utc::now();
+    let mut books = Vec::new();
+    for i in 0..36 {
+        let book = create_simple_book(&pool, library, None, &format!("B{i}"), 10).await;
+        set_progress(
+            &pool,
+            book,
+            alice,
+            "read",
+            None,
+            Some(now - Duration::minutes(i as i64)),
+        )
+        .await;
+        books.push(book);
+    }
+
+    // A page below 1 falls back to the first page.
+    let clamped_page = history_page(state.clone(), alice, Some(0), None).await;
+    assert_eq!(clamped_page.page, 1);
+    assert_eq!(clamped_page.items[0].book_id, books[0].to_string());
+
+    let custom = history_page(state.clone(), alice, Some(2), Some(10)).await;
+    assert_eq!(custom.page, 2);
+    assert_eq!(custom.limit, 10);
+    assert_eq!(custom.total, 36);
+    assert_eq!(custom.items.len(), 10);
+    assert_eq!(custom.items[0].book_id, books[10].to_string());
+
+    let min_limit = history_page(state.clone(), alice, Some(1), Some(0)).await;
+    assert_eq!(min_limit.limit, 1);
+    assert_eq!(min_limit.items.len(), 1);
+
+    let max_limit = history_page(state.clone(), alice, Some(1), Some(500)).await;
+    assert_eq!(max_limit.limit, 100);
+    assert_eq!(max_limit.items.len(), 36);
+
+    let err = expect_err(
+        get_reading_overview_history(
+            State(state),
+            Path(alice),
+            Query(ReadingOverviewHistoryQuery {
+                page: Some(1_000_001),
+                limit: None,
+            }),
+        )
+        .await,
+    );
+    assert_eq!(err.status, StatusCode::BAD_REQUEST);
+}
+
 #[sqlx::test(migrations = "../../infra/migrations")]
 async fn get_stats_reuses_cached_response_until_cleared(pool: PgPool) {
     let state = test_state(pool.clone());

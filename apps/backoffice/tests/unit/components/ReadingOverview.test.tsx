@@ -102,6 +102,7 @@ const overview: UserReadingOverviewDto[] = [
         last_read_at: null,
       },
     ],
+    recently_read_total: 2,
   },
   {
     user_id: "u2",
@@ -112,6 +113,7 @@ const overview: UserReadingOverviewDto[] = [
     last_read_at: null,
     currently_reading: [],
     recently_read: [],
+    recently_read_total: 0,
     series_progress: [],
   },
 ];
@@ -429,6 +431,81 @@ describe("ReadingOverview", () => {
     expect(screen.getByTitle("R1")).toHaveAttribute("href", "/books/b9");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("series-list")).not.toBeInTheDocument();
+    // Every read book is already loaded: no "show more" button.
+    expect(screen.queryByRole("button", { name: "settings.readingOverview.loadMore" })).not.toBeInTheDocument();
+  });
+
+  it("loads the next page of reading history on demand", async () => {
+    const user = {
+      ...overview[0],
+      recently_read: overview[0].recently_read.slice(0, 1),
+      recently_read_total: 3,
+    };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        items: [
+          {
+            book_id: "b10",
+            title: "R2",
+            series: null,
+            series_id: null,
+            volume: null,
+            volume_type: "regular",
+            current_page: 0,
+            page_count: 0,
+            last_read_at: null,
+          },
+          {
+            book_id: "b11",
+            title: "R3",
+            series: "S2",
+            series_id: "s2",
+            volume: 1,
+            volume_type: "regular",
+            current_page: 0,
+            page_count: 40,
+            last_read_at: "2023-12-20",
+          },
+        ],
+        total: 3,
+        page: 2,
+        limit: 30,
+      }),
+    });
+    render(<ReadingOverview today={TODAY} initialData={[user]} />);
+
+    press("settings.readingOverview.history");
+    expect(screen.queryByText("R2")).not.toBeInTheDocument();
+    const loadMore = screen.getByRole("button", { name: "settings.readingOverview.loadMore" });
+    fireEvent.click(loadMore);
+
+    expect(await screen.findByText("R2")).toBeInTheDocument();
+    expect(screen.getByText("S2")).toBeInTheDocument();
+    expect(screen.getByTitle("R3")).toHaveAttribute("href", "/books/b11");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/reading-overview/u1/history?page=2",
+      expect.objectContaining({ method: "GET" }),
+    );
+    // All books are now loaded: the button disappears.
+    expect(screen.queryByRole("button", { name: "settings.readingOverview.loadMore" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the history and shows an error when loading more fails", async () => {
+    const user = {
+      ...overview[0],
+      recently_read: overview[0].recently_read.slice(0, 1),
+      recently_read_total: 3,
+    };
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    render(<ReadingOverview today={TODAY} initialData={[user]} />);
+
+    press("settings.readingOverview.history");
+    fireEvent.click(screen.getByRole("button", { name: "settings.readingOverview.loadMore" }));
+
+    expect(await screen.findByText("settings.readingOverview.loadError")).toBeInTheDocument();
+    expect(screen.getByTitle("R1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "settings.readingOverview.loadMore" })).toBeEnabled();
   });
 
   it("limits a long expanded series to the current volumes until asked for all", async () => {
