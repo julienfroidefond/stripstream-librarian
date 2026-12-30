@@ -2,7 +2,6 @@
 
 import { Icon, Modal } from "@/app/components/ui";
 import { useTranslation } from "@/lib/i18n/context";
-import { discoveryRatingLabel } from "@/lib/discovery/rating";
 import type { DiscoverySuggestion } from "../page";
 
 interface SeriesPreviewModalProps {
@@ -86,9 +85,9 @@ export function SeriesPreviewModal({ suggestion, isOpen, onClose, onAdd }: Serie
               {suggestion.total_volumes !== null && (
                 <span>{t("discovery.volumes", { count: suggestion.total_volumes })}</span>
               )}
-              {suggestion.rating != null && (
+              {suggestion.rating !== null && (
                 <span className="inline-flex items-center gap-1 font-semibold text-warning tabular-nums">
-                  ★ {discoveryRatingLabel(suggestion.rating, suggestion.rating_scale)}
+                  ★ {suggestion.rating.toFixed(1)}/10
                 </span>
               )}
             </div>
