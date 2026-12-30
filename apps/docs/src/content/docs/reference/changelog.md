@@ -8,6 +8,12 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.244 — 2026-12-30
+
+### Divers
+
+- Revert "feat(discovery): add BDPhile and BDTheque top lists (#411)" ([#414](https://github.com/julienfroidefond/stripstream-librarian/pull/414))
+
 ## v3.32.243 — 2026-12-30
 
 <details>
