@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.242 — 2026-12-30
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump async-trait from 0.1.92 to 0.1.95 ([#412](https://github.com/julienfroidefond/stripstream-librarian/pull/412))
+
+</details>
+
 ## v3.32.241 — 2026-12-29
 
 ### Nouveautés
