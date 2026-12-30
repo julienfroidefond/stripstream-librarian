@@ -8,6 +8,15 @@ tableOfContents: false
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.243 — 2026-12-30
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump minimatch from 11.0.12 to 11.0.31 in /apps/backoffice ([#413](https://github.com/julienfroidefond/stripstream-librarian/pull/413))
+
+</details>
+
 ## v3.32.242 — 2026-12-30
 
 <details>
