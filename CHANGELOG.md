@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.245 — 2026-12-30
+
+### Corrections
+
+- **discovery** — make Prowlarr tab readable on mobile
+
 ## v3.32.244 — 2026-12-30
 
 ### Divers
