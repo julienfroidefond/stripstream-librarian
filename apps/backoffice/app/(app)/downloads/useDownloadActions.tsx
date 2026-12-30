@@ -163,17 +163,17 @@ export function DownloadActionsProvider({
         maxWidth="sm"
         title={pending?.prompt?.title ?? t("downloads.delete")}
         footer={
-          <>
+          <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={cancel}>
               {t("common.cancel")}
             </Button>
             <Button variant="destructive" size="sm" onClick={accept}>
               {pending?.prompt?.confirmLabel ?? t("common.delete")}
             </Button>
-          </>
+          </div>
         }
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="px-5 py-4 text-sm text-muted-foreground">
           {pending?.prompt?.message ?? t("downloads.confirmDelete")}
         </p>
       </Modal>
