@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button, Icon } from "@/app/components/ui";
 import { useTranslation } from "@/lib/i18n/context";
@@ -11,6 +11,8 @@ import { formatVolumeRange } from "@/lib/utils/format";
 
 
 const PAGE_SIZE = 25;
+
+const CHIP_SCROLL = "flex gap-1 overflow-x-auto pb-1 scrollbar-hide md:flex-wrap md:overflow-visible md:pb-0";
 
 interface Library {
   id: string;
@@ -41,6 +43,105 @@ function formatPublishDate(iso: string | null): string {
 function categoryShortId(cat: string): string {
   const m = cat.match(/\((\d+)\)$/);
   return m ? m[1] : cat;
+}
+
+function seederClass(seeders: number): string {
+  return seeders >= 10 ? "text-success" : seeders >= 3 ? "text-warning" : "text-error";
+}
+
+/** Release title, linked to its info page when available. */
+function ProwlarrTitle({ item, className = "" }: { item: ProwlarrItem; className?: string }) {
+  if (item.best_info_url) {
+    return (
+      <a
+        href={item.best_info_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`text-sm font-medium text-primary hover:underline inline-flex items-start gap-1 break-words ${className}`}
+      >
+        <span className="min-w-0 break-words">{item.best_release_title}</span>
+        <Icon name="externalLink" size="sm" className="opacity-60 shrink-0" />
+      </a>
+    );
+  }
+  return <p className={`text-sm font-medium text-foreground break-all ${className}`}>{item.best_release_title}</p>;
+}
+
+/** "✓ Local series · T1, T2 owned" line, shown when the series already exists locally. */
+function ProwlarrLocalSeries({ item }: { item: ProwlarrItem }) {
+  if (!item.local_series_id) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 mt-0.5">
+      <Link
+        href={`/series/${item.local_series_id}`}
+        className="text-3xs text-success dark:text-success hover:underline"
+      >
+        ✓ {item.local_series_name ?? item.series_name}
+      </Link>
+      {item.volumes_already_owned.length > 0 && (
+        <span className="text-3xs text-muted-foreground">
+          · {item.volumes_already_owned.map((v) => `T${v}`).join(", ")} possédé{item.volumes_already_owned.length > 1 ? "s" : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ProwlarrCategories({ item }: { item: ProwlarrItem }) {
+  if (item.categories.length === 0) return null;
+  return (
+    <>
+      {item.categories.slice(0, 2).map((cat) => (
+        <span key={cat} title={cat} className="text-3xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground whitespace-nowrap">
+          {categoryShortId(cat)}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Mobile card: a readable stacked summary of the release row. */
+function ProwlarrMobileCard({ item, libraries, onAdded }: {
+  item: ProwlarrItem;
+  libraries: Library[];
+  onAdded: () => void;
+}) {
+  const { t } = useTranslation();
+  const volumes = item.volumes_found ?? [];
+  return (
+    <li className="rounded-xl border border-border bg-card p-3">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <ProwlarrTitle item={item} />
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
+            <span className="truncate">{item.best_indexer ?? "—"}</span>
+            <span className="whitespace-nowrap">
+              <span className={`font-medium ${seederClass(item.best_seeders)}`}>{item.best_seeders}</span>{" "}
+              {t("discovery.prowlarrSeeders")}
+            </span>
+            <span className="whitespace-nowrap">{formatSize(item.best_size)}</span>
+            <span className="whitespace-nowrap">{formatPublishDate(item.best_publish_date)}</span>
+          </div>
+          <ProwlarrLocalSeries item={item} />
+        </div>
+        <SeriesAddModal mode="prowlarr" item={item} libraries={libraries} onAdded={onAdded}>
+          {(open) => (
+            <Button variant="outline" size="sm" onClick={open} className="shrink-0">+</Button>
+          )}
+        </SeriesAddModal>
+      </div>
+      {(item.categories.length > 0 || volumes.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <ProwlarrCategories item={item} />
+          {volumes.length > 0 && (
+            <span className="text-3xs px-1.5 py-0.5 rounded bg-primary/10 text-primary whitespace-nowrap">
+              {t("discovery.volumes", { count: formatVolumeRange(volumes) })}
+            </span>
+          )}
+        </div>
+      )}
+    </li>
+  );
 }
 
 export function ProwlarrDiscoveryList({ libraries, nocache = false }: { libraries: Library[]; nocache?: boolean }) {
@@ -124,10 +225,10 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
     <div className="space-y-3">
       {/* Provider (primary filter — upstream) */}
       {allIndexers.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className={CHIP_SCROLL}>
           <button
             onClick={() => { setFilterIndexer("all"); setPage(1); }}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors shrink-0 ${
               filterIndexer === "all"
                 ? "bg-primary/15 text-primary border-primary/30"
                 : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -141,7 +242,7 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
               <button
                 key={indexer}
                 onClick={() => { setFilterIndexer(isActive ? "all" : indexer); setPage(1); }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors shrink-0 ${
                   isActive
                     ? "bg-primary/15 text-primary border-primary/30"
                     : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -160,11 +261,11 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
           value={filterSearch}
           onChange={(e) => { setFilterSearch(e.target.value); setPage(1); }}
           placeholder={t("common.search")}
-          className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background w-48"
+          className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background w-full sm:w-48"
         />
         <button
           onClick={() => { setHideMine((v) => !v); setPage(1); }}
-          className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
             hideMine
               ? "bg-success/15 text-success border-success/30"
               : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -177,7 +278,7 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
             <button
               key={s}
               onClick={() => { setSort(s); setPage(1); }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 sort === s
                   ? "bg-primary/15 text-primary border-primary/30"
                   : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -187,10 +288,10 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className={`${CHIP_SCROLL} w-full`}>
           <button
             onClick={() => { setFilterCategory("all"); setPage(1); }}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors shrink-0 ${
               filterCategory === "all"
                 ? "bg-primary/15 text-primary border-primary/30"
                 : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -204,7 +305,7 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
               <button
                 key={cat}
                 onClick={() => { setFilterCategory(isActive ? "all" : cat); setPage(1); }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors shrink-0 ${
                   isActive
                     ? "bg-primary/15 text-primary border-primary/30"
                     : "bg-card text-muted-foreground border-border hover:border-primary/30"
@@ -217,9 +318,22 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
         </div>
       </div>
 
-    <div className="border border-border rounded-xl overflow-hidden">
+    {/* Mobile: stacked cards */}
+    <ul className="md:hidden space-y-2">
+      {visibleItems.map((item) => (
+        <ProwlarrMobileCard
+          key={item.best_release_title}
+          item={item}
+          libraries={libraries}
+          onAdded={() => handleAdded(item.best_release_title)}
+        />
+      ))}
+    </ul>
+
+    {/* Desktop: table */}
+    <div className="hidden md:block border border-border rounded-xl overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-muted/50">
             <tr>
               <th className="text-left px-3 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-8">#</th>
@@ -251,14 +365,14 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
           <button
             onClick={() => setPage(1)}
             disabled={currentPage === 1}
-            className="px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-8 min-w-8 px-2 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             «
           </button>
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-8 min-w-8 px-2 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             ‹
           </button>
@@ -266,14 +380,14 @@ export function ProwlarrDiscoveryList({ libraries, nocache = false }: { librarie
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-8 min-w-8 px-2 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             ›
           </button>
           <button
             onClick={() => setPage(totalPages)}
             disabled={currentPage === totalPages}
-            className="px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-8 min-w-8 px-2 rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             »
           </button>
@@ -295,34 +409,8 @@ function ProwlarrRow({ item, idx, libraries, onAdded }: {
       <td className="px-3 py-2 text-muted-foreground text-xs">{idx + 1}</td>
       <td className="px-3 py-2">
         <div>
-          {item.best_info_url ? (
-            <a
-              href={item.best_info_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1 break-all"
-            >
-              {item.best_release_title}
-              <Icon name="externalLink" size="sm" className="opacity-60 shrink-0" />
-            </a>
-          ) : (
-            <p className="text-sm font-medium text-foreground break-all">{item.best_release_title}</p>
-          )}
-          {item.local_series_id && (
-            <div className="flex flex-wrap items-center gap-1 mt-0.5">
-              <Link
-                href={`/series/${item.local_series_id}`}
-                className="text-3xs text-success dark:text-success hover:underline"
-              >
-                ✓ {item.local_series_name ?? item.series_name}
-              </Link>
-              {item.volumes_already_owned.length > 0 && (
-                <span className="text-3xs text-muted-foreground">
-                  · {item.volumes_already_owned.map((v) => `T${v}`).join(", ")} possédé{item.volumes_already_owned.length > 1 ? "s" : ""}
-                </span>
-              )}
-            </div>
-          )}
+          <ProwlarrTitle item={item} />
+          <ProwlarrLocalSeries item={item} />
         </div>
       </td>
       <td className="px-3 py-2 text-xs text-muted-foreground">
@@ -330,14 +418,12 @@ function ProwlarrRow({ item, idx, libraries, onAdded }: {
       </td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap gap-1">
-          {item.categories.slice(0, 2).map((cat) => (
-            <span key={cat} title={cat} className="text-3xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground whitespace-nowrap">{categoryShortId(cat)}</span>
-          ))}
+          <ProwlarrCategories item={item} />
         </div>
       </td>
       <td className="px-3 py-2 text-center text-xs text-muted-foreground">{formatVolumeRange(item.volumes_found ?? [])}</td>
       <td className="px-3 py-2 text-right">
-        <span className={`font-medium ${item.best_seeders >= 10 ? "text-success" : item.best_seeders >= 3 ? "text-warning" : "text-error"}`}>
+        <span className={`font-medium ${seederClass(item.best_seeders)}`}>
           {item.best_seeders}
         </span>
       </td>
