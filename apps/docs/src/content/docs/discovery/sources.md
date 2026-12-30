@@ -13,18 +13,11 @@ La page **Découverte** vous permet de parcourir des listes de séries populaire
 | **Nouveautés Manga** | Mangas récents triés par popularité |
 | **Meilleures BD** | BD les mieux notées |
 | **Meilleurs Manga** | Mangas les mieux notés |
-| **BDPhile — Mieux notés** | Albums les mieux notés sur BDPhile |
-| **BDPhile — Populaires** | Albums populaires du moment sur BDPhile |
-| **BDPhile — Buzz** | Albums en tendance sur BDPhile |
-| **BDTheque — Immanquables** | Séries incontournables sur BDTheque |
-| **BDTheque — Immanquables BD** | Incontournables BD sur BDTheque |
-| **BDTheque — Immanquables Mangas** | Incontournables mangas sur BDTheque |
-| **BDTheque — Immanquables Comics** | Incontournables comics sur BDTheque |
 | **AniList** | Mangas en tendance sur AniList |
 | **Prowlarr** | Releases récentes disponibles sur vos indexeurs |
 | **Recommandations** | Séries de votre bibliothèque à découvrir selon vos lectures |
 
-Les cartes affichent la note moyenne du provider lorsqu'elle est disponible, sur l'échelle de celui-ci : `/10` pour SensCritique, `/5` pour BDPhile et BDTheque, `/100` pour AniList.
+Les cartes des listes **Nouveautés** et **Meilleures** affichent la note moyenne SensCritique lorsqu'elle est disponible.
 
 ## Ajouter à la bibliothèque
 
@@ -43,8 +36,6 @@ L'onglet **Recommandations** propose des séries de votre bibliothèque que vous
 :::note[Détails techniques]
 **Sources** :
 - Nouveautés / Meilleures : SensCritique `productsByRelease` (popularité ou note)
-- BDPhile — Mieux notés / Populaires / Buzz : pages de classement BDPhile (`/guide/albums-les-mieux-notes/`, `/guide/albums-populaires-du-moment/`, `/buzz/`)
-- BDTheque — Immanquables : pages `/immanquables` (général, BD, mangas, comics)
 - AniList : trending manga
 - Prowlarr : releases individuelles (titre, catégorie, indexer, seeders)
 
@@ -52,7 +43,6 @@ L'onglet **Recommandations** propose des séries de votre bibliothèque que vous
 | Type de liste | Durée |
 |---------------|-------|
 | Nouveautés / Meilleures SensCritique | 24 heures |
-| BDPhile / BDTheque (pages scrapées) | 24 heures |
 | AniList | 10 ans (invalidation manuelle via bouton refresh) |
 | Prowlarr | 7 jours |
 

@@ -10,13 +10,6 @@ export const DISCOVERY_PROVIDERS: DiscoveryProvider[] = [
   { id: "sc_trending_manga", label: "Nouveautés Manga", description: "", hasPeriod: true },
   { id: "sc_best_bd", label: "Meilleures BD", description: "", hasPeriod: true },
   { id: "sc_best_manga", label: "Meilleurs Manga", description: "", hasPeriod: true },
-  { id: "bdphile_best_albums", label: "BDPhile — Mieux notés", description: "", hasPeriod: false },
-  { id: "bdphile_popular_albums", label: "BDPhile — Populaires", description: "", hasPeriod: false },
-  { id: "bdphile_buzz", label: "BDPhile — Buzz", description: "", hasPeriod: false },
-  { id: "bdtheque_immanquables", label: "BDTheque — Immanquables", description: "", hasPeriod: false },
-  { id: "bdtheque_immanquables_bd", label: "BDTheque — Immanquables BD", description: "", hasPeriod: false },
-  { id: "bdtheque_immanquables_manga", label: "BDTheque — Immanquables Mangas", description: "", hasPeriod: false },
-  { id: "bdtheque_immanquables_comics", label: "BDTheque — Immanquables Comics", description: "", hasPeriod: false },
   { id: "anilist", label: "AniList", description: "Top Manga", hasPeriod: false },
 ];
 

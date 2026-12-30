@@ -74,10 +74,7 @@ function suggestionToCandidate(s: DiscoverySuggestion): SeriesCandidateDto {
     cover_url: s.cover_url,
     external_url: s.external_url,
     confidence: 1,
-    metadata_json: {
-      ...(s.rating != null ? { rating: s.rating } : {}),
-      ...(s.rating_scale != null ? { rating_scale: s.rating_scale } : {}),
-    },
+    metadata_json: {},
   };
 }
 

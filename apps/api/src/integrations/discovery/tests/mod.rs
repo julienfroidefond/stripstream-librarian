@@ -175,22 +175,15 @@ async fn test_add_to_library_discovery_source_normalization(pool: sqlx::PgPool) 
     let library_id = create_test_library(&pool).await;
     let state = test_state(pool.clone());
 
-    for (source, expected) in [
-        ("sc_trending_bd", "senscritique"),
-        ("sc_trending_manga", "senscritique"),
-        ("sc_best_bd", "senscritique"),
-        ("sc_best_manga", "senscritique"),
-        ("senscritique_bd", "senscritique"),
-        ("bdphile_best_albums", "bdphile"),
-        ("bdphile_popular_albums", "bdphile"),
-        ("bdphile_buzz", "bdphile"),
-        ("bdtheque_immanquables", "bdtheque"),
-        ("bdtheque_immanquables_bd", "bdtheque"),
-        ("bdtheque_immanquables_manga", "bdtheque"),
-        ("bdtheque_immanquables_comics", "bdtheque"),
+    for source in [
+        "sc_trending_bd",
+        "sc_trending_manga",
+        "sc_best_bd",
+        "sc_best_manga",
+        "senscritique_bd",
     ] {
         let title = format!("Series from {source}");
-        let req = make_request(library_id, source, &format!("ext-{source}"), &title);
+        let req = make_request(library_id, source, &format!("sc-{source}"), &title);
         let resp = add_to_library(State(state.clone()), Json(req))
             .await
             .unwrap()
@@ -203,8 +196,8 @@ async fn test_add_to_library_discovery_source_normalization(pool: sqlx::PgPool) 
                 .await
                 .expect("metadata link should exist for every discovery source");
         assert_eq!(
-            provider, expected,
-            "{source} should be normalized to {expected}"
+            provider, "senscritique",
+            "{source} should be normalized to senscritique"
         );
 
         // No link may keep the raw discovery source id as its provider.
@@ -328,7 +321,6 @@ async fn test_hide_and_filter_excludes_hidden(pool: sqlx::PgPool) {
             cover_url: None,
             external_url: None,
             rating: None,
-            rating_scale: None,
             start_year: None,
             total_volumes: None,
             status: None,
@@ -343,7 +335,6 @@ async fn test_hide_and_filter_excludes_hidden(pool: sqlx::PgPool) {
             cover_url: None,
             external_url: None,
             rating: None,
-            rating_scale: None,
             start_year: None,
             total_volumes: None,
             status: None,
@@ -402,51 +393,10 @@ fn suggestion(provider: &str, external_id: &str, title: &str) -> DiscoverySugges
         cover_url: None,
         external_url: None,
         rating: None,
-        rating_scale: None,
         start_year: None,
         total_volumes: None,
         status: None,
     }
-}
-
-#[test]
-fn discovery_dto_rating_scale_defaults_for_legacy_cache_rows() {
-    let legacy = serde_json::json!({
-        "provider": "senscritique",
-        "external_id": "1",
-        "title": "Legacy",
-        "authors": [],
-        "description": null,
-        "genres": [],
-        "cover_url": null,
-        "external_url": null,
-        "start_year": null,
-        "total_volumes": null,
-        "status": null,
-        "rating": 8.5
-    });
-    let dto: DiscoverySuggestionDto = serde_json::from_value(legacy).unwrap();
-    assert_eq!(dto.rating, Some(8.5));
-    assert_eq!(dto.rating_scale, None);
-
-    let with_scale = serde_json::json!({
-        "provider": "bdphile",
-        "external_id": "2",
-        "title": "Scaled",
-        "authors": [],
-        "description": null,
-        "genres": [],
-        "cover_url": null,
-        "external_url": null,
-        "start_year": null,
-        "total_volumes": null,
-        "status": null,
-        "rating": 4.2,
-        "rating_scale": 5.0
-    });
-    let dto: DiscoverySuggestionDto = serde_json::from_value(with_scale).unwrap();
-    assert_eq!(dto.rating, Some(4.2));
-    assert_eq!(dto.rating_scale, Some(5.0));
 }
 
 // 8. Regression #112: a suggestion carrying a discovery source id must be

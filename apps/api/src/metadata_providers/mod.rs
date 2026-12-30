@@ -69,33 +69,14 @@ const SENSCRITIQUE_DISCOVERY_SOURCES: &[&str] = &[
     "sc_best_manga",
 ];
 
-/// Discovery sources backed by the BDphile metadata provider.
-const BDPHILE_DISCOVERY_SOURCES: &[&str] = &[
-    "bdphile_best_albums",
-    "bdphile_popular_albums",
-    "bdphile_buzz",
-];
-
-/// Discovery sources backed by the BDTheque metadata provider.
-const BDTHEQUE_DISCOVERY_SOURCES: &[&str] = &[
-    "bdtheque_immanquables",
-    "bdtheque_immanquables_bd",
-    "bdtheque_immanquables_manga",
-    "bdtheque_immanquables_comics",
-];
-
 /// Map a discovery source id to the metadata provider that backs it.
 ///
 /// Ids that are already a provider name are returned unchanged:
 /// `senscritique_bd` → `senscritique`, `sc_best_manga` → `senscritique`,
-/// `bdphile_best_albums` → `bdphile`, `anilist` → `anilist`.
+/// `anilist` → `anilist`.
 pub fn canonical_provider_name(name: &str) -> &str {
     if SENSCRITIQUE_DISCOVERY_SOURCES.contains(&name) {
         "senscritique"
-    } else if BDPHILE_DISCOVERY_SOURCES.contains(&name) {
-        "bdphile"
-    } else if BDTHEQUE_DISCOVERY_SOURCES.contains(&name) {
-        "bdtheque"
     } else {
         name
     }
@@ -347,29 +328,6 @@ mod helper_tests {
                 "{source} must be normalized to senscritique"
             );
         }
-        for source in [
-            "bdphile_best_albums",
-            "bdphile_popular_albums",
-            "bdphile_buzz",
-        ] {
-            assert_eq!(
-                canonical_provider_name(source),
-                "bdphile",
-                "{source} must be normalized to bdphile"
-            );
-        }
-        for source in [
-            "bdtheque_immanquables",
-            "bdtheque_immanquables_bd",
-            "bdtheque_immanquables_manga",
-            "bdtheque_immanquables_comics",
-        ] {
-            assert_eq!(
-                canonical_provider_name(source),
-                "bdtheque",
-                "{source} must be normalized to bdtheque"
-            );
-        }
     }
 
     #[test]
@@ -405,33 +363,6 @@ mod helper_tests {
                 provider.name(),
                 "senscritique",
                 "{source} must resolve to the senscritique provider"
-            );
-        }
-        for source in [
-            "bdphile_best_albums",
-            "bdphile_popular_albums",
-            "bdphile_buzz",
-        ] {
-            let provider = resolve_provider(source)
-                .unwrap_or_else(|_| panic!("{source} must resolve to a provider"));
-            assert_eq!(
-                provider.name(),
-                "bdphile",
-                "{source} must resolve to the bdphile provider"
-            );
-        }
-        for source in [
-            "bdtheque_immanquables",
-            "bdtheque_immanquables_bd",
-            "bdtheque_immanquables_manga",
-            "bdtheque_immanquables_comics",
-        ] {
-            let provider = resolve_provider(source)
-                .unwrap_or_else(|_| panic!("{source} must resolve to a provider"));
-            assert_eq!(
-                provider.name(),
-                "bdtheque",
-                "{source} must resolve to the bdtheque provider"
             );
         }
     }
