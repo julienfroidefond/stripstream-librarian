@@ -4,6 +4,19 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.246 — 2026-12-30
+
+### Corrections
+
+- **downloads** — pad delete confirmation dialog and space its footer buttons
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- restart sablier after compose up ([#416](https://github.com/julienfroidefond/stripstream-librarian/pull/416))
+
+</details>
+
 ## v3.32.245 — 2026-12-30
 
 ### Corrections
