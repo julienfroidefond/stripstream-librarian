@@ -4,6 +4,12 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.250 — 2027-01-01
+
+### Corrections
+
+- **downloads** — ignore disabled Prowlarr indexers in RSS poll
+
 ## v3.32.249 — 2027-01-01
 
 <details>
