@@ -354,6 +354,59 @@ async fn fetch_rss_records_a_failing_indexer_without_dropping_the_others() {
 }
 
 #[tokio::test]
+async fn fetch_rss_skips_disabled_indexers() {
+    let server = MockServer::start().await;
+    mount_indexers(
+        &server,
+        serde_json::json!([
+            { "id": 1, "name": "Enabled", "enable": true },
+            { "id": 2, "name": "Disabled", "enable": false }
+        ]),
+    )
+    .await;
+    mount_search(
+        &server,
+        1,
+        serde_json::json!([release("g1", "Asterix T01")]),
+    )
+    .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("indexerIds", "2"))
+        .respond_with(ResponseTemplate::new(410).set_body_string("Indexer is disabled"))
+        .mount(&server)
+        .await;
+
+    let client = build_http_client_with_agent(Duration::from_secs(10)).unwrap();
+    let result = fetch_rss_releases(&client, &server.uri(), "key", &[7030])
+        .await
+        .unwrap();
+
+    assert_eq!(result.releases.len(), 1);
+    assert_eq!(result.indexer_stats.len(), 1);
+    assert_eq!(result.indexer_stats[0]["name"], "Enabled");
+    assert!(
+        !result.indexer_stats.iter().any(|s| s["name"] == "Disabled"),
+        "a disabled indexer must not be reported as an attempted indexer"
+    );
+    let requested_disabled = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .any(|request| {
+            request
+                .url
+                .query_pairs()
+                .any(|(key, value)| key == "indexerIds" && value == "2")
+        });
+    assert!(
+        !requested_disabled,
+        "a disabled indexer must never be queried"
+    );
+}
+
+#[tokio::test]
 async fn fetch_rss_records_an_indexer_with_an_invalid_id() {
     let server = MockServer::start().await;
     mount_indexers(
@@ -634,6 +687,54 @@ async fn process_rss_poll_is_partial_when_some_indexers_fail(pool: sqlx::PgPool)
         error_opt.unwrap_or_default().contains("1/2"),
         "summary should name the failure ratio"
     );
+}
+
+#[sqlx::test(migrations = "../../infra/migrations")]
+async fn process_rss_poll_ignores_disabled_indexers(pool: sqlx::PgPool) {
+    let server = MockServer::start().await;
+    let lib = create_library(&pool, "rss_disabled_indexer").await;
+    seed_series_with_missing_volume(&pool, lib, "Astérix", 1).await;
+
+    configure_prowlarr(&pool, &server.uri()).await;
+    mount_indexers(
+        &server,
+        serde_json::json!([
+            { "id": 1, "name": "Good", "enable": true },
+            { "id": 2, "name": "Disabled", "enable": false }
+        ]),
+    )
+    .await;
+    mount_search(
+        &server,
+        1,
+        serde_json::json!([release("match", "Astérix T01 [CBZ]")]),
+    )
+    .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("indexerIds", "2"))
+        .respond_with(ResponseTemplate::new(410).set_body_string("Indexer is disabled"))
+        .mount(&server)
+        .await;
+
+    let job_id = create_job(&pool, None).await;
+    process_rss_poll(&pool, job_id, None).await.unwrap();
+
+    let row = sqlx::query("SELECT status, error_opt, stats_json FROM index_jobs WHERE id = $1")
+        .bind(job_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        row.get::<String, _>("status"),
+        "success",
+        "a disabled Prowlarr indexer must not make the poll partial"
+    );
+    assert!(row.get::<Option<String>, _>("error_opt").is_none());
+    let stats: serde_json::Value = row.get("stats_json");
+    let indexer_stats = stats["rss_indexer_stats"].as_array().unwrap();
+    assert_eq!(indexer_stats.len(), 1);
+    assert_eq!(indexer_stats[0]["name"], "Good");
 }
 
 #[sqlx::test(migrations = "../../infra/migrations")]
