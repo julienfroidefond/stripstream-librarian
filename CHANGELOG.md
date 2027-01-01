@@ -4,6 +4,15 @@
 
 Historique des versions publiées, de la plus récente à la plus ancienne.
 
+## v3.32.249 — 2027-01-01
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **deps** — bump lru from 0.19.2 to 0.19.3 ([#419](https://github.com/julienfroidefond/stripstream-librarian/pull/419))
+
+</details>
+
 ## v3.32.248 — 2027-01-01
 
 <details>
