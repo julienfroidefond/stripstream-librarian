@@ -468,6 +468,12 @@ async fn fetch_rss_releases(
     let mut invalid_indexers: Vec<serde_json::Value> = Vec::new();
     for indexer in &indexers {
         let name = indexer["name"].as_str().unwrap_or("unknown").to_string();
+        // Disabled indexers cannot answer searches (Prowlarr rejects them) and
+        // must not count as failed units, or every poll would report partial.
+        if indexer["enable"].as_bool() == Some(false) {
+            tracing::debug!("[RSS_POLL] indexer '{name}' is disabled, skipping");
+            continue;
+        }
         match indexer["id"].as_i64() {
             Some(id) => indexer_meta.push((id, name)),
             None => {

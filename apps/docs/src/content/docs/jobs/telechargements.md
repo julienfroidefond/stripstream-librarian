@@ -22,7 +22,7 @@ La tâche de détection classique interroge Prowlarr **une fois par série** pou
 Le polling RSS récupère les releases récentes de **tous vos indexeurs en parallèle** (une requête par indexeur), puis les compare en mémoire à toutes vos séries avec des volumes manquants. Il est plus efficace sur un grand nombre de séries car il fait beaucoup moins de requêtes.
 
 :::caution
-Tous les indexeurs ne supportent pas le mode RSS — certains trackers privés n'acceptent que les recherches avec un terme explicite. Ces indexeurs sont ignorés silencieusement, mais leurs releases restent accessibles via la détection classique.
+Tous les indexeurs ne supportent pas le mode RSS — certains trackers privés n'acceptent que les recherches avec un terme explicite. Ces indexeurs sont ignorés silencieusement, mais leurs releases restent accessibles via la détection classique. Les indexeurs désactivés dans Prowlarr sont également exclus de l'interrogation et ne comptent pas comme des erreurs.
 :::
 
 Le polling RSS est **global** : une seule exécution couvre toutes vos bibliothèques.

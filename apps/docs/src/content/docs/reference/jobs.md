@@ -93,7 +93,8 @@ Cas particuliers :
 - **Telegram incrémental** — seules les sources illisibles (résolution, authentification, lecture) comptent
   comme échecs. Une erreur d'écriture en base sur un message isolé, ou un channel vide, n'affecte pas le statut.
 - **RSS Prowlarr** — une liste d'indexeurs inaccessible (réponse non-2xx ou JSON invalide) est un échec global,
-  jamais un succès « vide ».
+  jamais un succès « vide ». Les indexeurs désactivés dans Prowlarr ne sont ni interrogés ni comptés
+  comme des échecs, donc ils ne font pas basculer un polling en **Partielle**.
 
 ## Suivi de progression
 
